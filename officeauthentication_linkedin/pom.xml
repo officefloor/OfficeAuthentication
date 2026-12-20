@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<name>OfficeAuthentication LinkedIn</name>
+	<description>Signs people in with their LinkedIn account, as a plug in of officecloud_cognito. Cognito charges for each person beyond 50 a month.</description>
+
+	<parent>
+		<groupId>net.officefloor.authentication</groupId>
+		<artifactId>officeauthentication</artifactId>
+		<version>${revision}</version>
+		<relativePath>..</relativePath>
+	</parent>
+	<artifactId>officeauthentication_linkedin</artifactId>
+
+	<dependencies>
+		<dependency>
+			<groupId>net.officefloor.authentication</groupId>
+			<artifactId>officeauthentication_provider</artifactId>
+		</dependency>
+		<!-- Tests -->
+		<dependency>
+			<groupId>net.officefloor.authentication</groupId>
+			<artifactId>officeauthentication_test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.junit.jupiter</groupId>
+			<artifactId>junit-jupiter</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<!-- The guide's example application, written as an application's is -->
+		<dependency>
+			<groupId>net.officefloor.web</groupId>
+			<artifactId>woof</artifactId>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>net.officefloor.cloud</groupId>
+				<artifactId>officecloud-maven-plugin</artifactId>
+			</plugin>
+		</plugins>
+	</build>
+</project>

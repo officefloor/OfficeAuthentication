@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<name>OfficeAuthentication BOM</name>
+	<description>The ways of signing in to an OfficeCloud application, at versions tested together. OfficeBuild's platform imports it.</description>
+
+	<groupId>net.officefloor.authentication</groupId>
+	<artifactId>bom</artifactId>
+	<version>${revision}</version>
+	<packaging>pom</packaging>
+	<url>https://github.com/officefloor/OfficeAuthentication</url>
+	<licenses>
+		<license>
+			<name>Apache License, Version 2.0</name>
+			<url>https://www.apache.org/licenses/LICENSE-2.0</url>
+			<distribution>repo</distribution>
+		</license>
+	</licenses>
+	<scm>
+		<connection>scm:git:https://github.com/officefloor/OfficeAuthentication.git</connection>
+		<developerConnection>scm:git:git@github.com:officefloor/OfficeAuthentication.git</developerConnection>
+		<url>https://github.com/officefloor/OfficeAuthentication</url>
+	</scm>
+	<developers>
+		<developer>
+			<id>sagenschneider</id>
+			<name>Daniel Sagenschneider</name>
+		</developer>
+	</developers>
+
+	<properties>
+		<revision>1.0.0-SNAPSHOT</revision>
+		<!-- Each way of signing in describes itself, so OfficeBuild lists it in its catalogue -->
+		<officecloud.catalogue>true</officecloud.catalogue>
+	</properties>
+
+	<!-- Only its own modules, as the platform imports OfficeCloud's BOM itself -->
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>net.officefloor.authentication</groupId>
+				<artifactId>officeauthentication_provider</artifactId>
+				<version>${revision}</version>
+			</dependency>
+			<dependency>
+				<groupId>net.officefloor.authentication</groupId>
+				<artifactId>officeauthentication_test</artifactId>
+				<version>${revision}</version>
+			</dependency>
+			<dependency>
+				<groupId>net.officefloor.authentication</groupId>
+				<artifactId>officeauthentication_password</artifactId>
+				<version>${revision}</version>
+			</dependency>
+			<dependency>
+				<groupId>net.officefloor.authentication</groupId>
+				<artifactId>officeauthentication_google</artifactId>
+				<version>${revision}</version>
+			</dependency>
+			<dependency>
+				<groupId>net.officefloor.authentication</groupId>
+				<artifactId>officeauthentication_facebook</artifactId>
+				<version>${revision}</version>
+			</dependency>
+			<dependency>
+				<groupId>net.officefloor.authentication</groupId>
+				<artifactId>officeauthentication_apple</artifactId>
+				<version>${revision}</version>
+			</dependency>
+			<dependency>
+				<groupId>net.officefloor.authentication</groupId>
+				<artifactId>officeauthentication_amazon</artifactId>
+				<version>${revision}</version>
+			</dependency>
+			<dependency>
+				<groupId>net.officefloor.authentication</groupId>
+				<artifactId>officeauthentication_linkedin</artifactId>
+				<version>${revision}</version>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
+
+	<build>
+		<plugins>
+			<!-- Resolve ${revision} in the installed pom -->
+			<plugin>
+				<groupId>org.codehaus.mojo</groupId>
+				<artifactId>flatten-maven-plugin</artifactId>
+				<version>1.10.0</version>
+				<configuration>
+					<updatePomFile>true</updatePomFile>
+					<flattenMode>resolveCiFriendliesOnly</flattenMode>
+				</configuration>
+				<executions>
+					<execution>
+						<id>flatten</id>
+						<phase>process-resources</phase>
+						<goals>
+							<goal>flatten</goal>
+						</goals>
+					</execution>
+					<execution>
+						<id>flatten.clean</id>
+						<phase>clean</phase>
+						<goals>
+							<goal>clean</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+		</plugins>
+	</build>
+</project>

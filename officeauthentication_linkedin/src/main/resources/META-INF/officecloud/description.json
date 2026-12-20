@@ -1,0 +1,7 @@
+{
+	"name": "linkedin",
+	"summary": "Signs people in with their LinkedIn account, through the user pool of cognito. Cognito charges for each person beyond 50 a month.",
+	"useWhen": "The business's people sign in for work, such as other businesses ordering from it, and have a LinkedIn account. Cognito charges for each person signing in with it beyond 50 a month, so the person approves the cost first.",
+	"configuration": [],
+	"guide": "description.md"
+}
