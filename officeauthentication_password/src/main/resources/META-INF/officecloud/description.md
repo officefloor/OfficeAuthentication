@@ -14,9 +14,13 @@ Add `cognito` first, as its guide says, then this dependency to `app/pom.xml`, w
 </dependency>
 ```
 
-Being on the class path is all the back end needs. Give its settings inside the braces of `addCognitoSecurity` in `Application.java`, as `mfa.issuer` is here:
+Add it with `add_component`, naming `password`. That adds `cognito` first, if the application has no sign in yet. Being on the class path is all the back end needs. Sign in is in `Application.java` as `cognito`'s guide says, with nothing of the password's:
 
 %{snippet|id=signin|file=src/test/java/net/officefloor/authentication/password/example/Application.java}
+
+Its settings are kept in `app/src/main/resources/officeauthentication/password.properties`, never in Java, such as the application's name shown in authenticator apps:
+
+%{snippet|file=src/test/example/officeauthentication/password.properties}
 
 ## The password's endpoints
 

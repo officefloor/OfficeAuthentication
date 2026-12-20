@@ -1,7 +1,6 @@
 // START SNIPPET: application
 package net.officefloor.authentication.password.example;
 
-import net.officefloor.authentication.password.PasswordSignIn;
 import net.officefloor.cloud.cognito.CognitoHttpSecurity;
 import net.officefloor.cloud.secrets.SecretsManagedObjectSource;
 import net.officefloor.compile.spi.office.OfficeArchitect;
@@ -32,7 +31,6 @@ public class Application implements WoofExtensionServiceFactory, WoofExtensionSe
 		// START SNIPPET: signin
 		// Signs people in, with a session held on the server
 		CognitoHttpSecurity.addCognitoSecurity("SIGN_IN", context.getHttpSecurityArchitect(), office, (signIn) -> {
-			signIn.addProperty(PasswordSignIn.PROPERTY_MFA_ISSUER, "My Application");
 		});
 		// END SNIPPET: signin
 

@@ -47,4 +47,9 @@ public abstract class SignInPlugInTest {
 		SignInPlugInCheck.endpoints(this.createPlugIn());
 	}
 
+	@Test
+	public void described() {
+		SignInPlugInCheck.described(this.createPlugIn());
+	}
+
 }

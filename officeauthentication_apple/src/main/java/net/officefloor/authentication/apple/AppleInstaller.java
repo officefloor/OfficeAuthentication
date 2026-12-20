@@ -9,7 +9,6 @@ import net.officefloor.authentication.provider.ProviderInstaller;
 import net.officefloor.cloud.cloudformation.ComponentNeed;
 import net.officefloor.cloud.cloudformation.ComponentValue;
 import net.officefloor.cloud.cloudformation.ComponentValuesContext;
-import net.officefloor.cloud.cognito.CognitoLoginManagedObjectSource;
 import net.officefloor.cloud.cognito.provider.SignInProvider;
 
 /**
@@ -66,7 +65,7 @@ public class AppleInstaller extends ProviderInstaller {
 	@Override
 	public List<ComponentValue> getValues(ComponentValuesContext context) {
 		List<ComponentValue> values = new ArrayList<>(super.getValues(context));
-		context.getProperty(CognitoLoginManagedObjectSource.PROPERTY_DOMAIN)
+		context.getProperty(ProviderInstaller.DOMAIN_SETTING)
 				.ifPresent((domain) -> values.add(new ComponentValue(USER_POOL_DOMAIN_VALUE,
 						"Domains and Subdomains, of the Services ID's Sign in with Apple settings in Apple's developer account",
 						domain + ".auth." + context.getRegion() + ".amazoncognito.com")));

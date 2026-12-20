@@ -62,7 +62,7 @@ public class ProviderInstallerTest {
 		// The domain, as Cognito allows
 		ComponentNeed domain = needs.get(0);
 		assertEquals(ComponentNeed.Kind.SETTING, domain.getKind());
-		assertEquals(Optional.of("domain"), domain.getProperty());
+		assertEquals(Optional.of("cognito.domain"), domain.getProperty());
 		assertTrue(domain.isValidSetting("my-shop"));
 		assertTrue(domain.isValidSetting("shop2"));
 		for (String invalid : List.of("My-Shop", "-shop", "shop-", "my_shop", "aws-shop", "shop-amazon",
@@ -81,27 +81,27 @@ public class ProviderInstallerTest {
 	public void installsCallback() {
 		Properties properties = new Properties();
 		INSTALLER.install(properties);
-		assertEquals(Map.of("callback.url", "/api/auth/callback"), properties.values);
+		assertEquals(Map.of("cognito.callback.url", "/api/auth/callback"), properties.values);
 
 		// Kept as set, and kept on removing, as shared by every provider
-		properties.values.put("callback.url", "/auth/callback");
+		properties.values.put("cognito.callback.url", "/auth/callback");
 		INSTALLER.install(properties);
 		INSTALLER.remove(properties);
-		assertEquals(Map.of("callback.url", "/auth/callback"), properties.values);
+		assertEquals(Map.of("cognito.callback.url", "/auth/callback"), properties.values);
 	}
 
 	@Test
 	public void values() {
 		assertEquals(List.of(), INSTALLER.getValues(values(Map.of(), null)), "Nothing known yet");
 
-		List<ComponentValue> values = INSTALLER.getValues(values(Map.of("domain", "my-shop"), null));
+		List<ComponentValue> values = INSTALLER.getValues(values(Map.of("cognito.domain", "my-shop"), null));
 		assertEquals(1, values.size());
 		assertEquals(ProviderInstaller.REDIRECT_VALUE, values.get(0).getId());
 		assertEquals("https://my-shop.auth.ap-southeast-2.amazoncognito.com/oauth2/idpresponse",
 				values.get(0).getValue());
 		assertEquals("Authorised redirect URIs, in the provider's console", values.get(0).getDescription());
 
-		values = INSTALLER.getValues(values(Map.of("domain", "my-shop"), "https://shop.example.com"));
+		values = INSTALLER.getValues(values(Map.of("cognito.domain", "my-shop"), "https://shop.example.com"));
 		assertEquals(List.of(ProviderInstaller.REDIRECT_VALUE, ProviderInstaller.ORIGIN_VALUE),
 				values.stream().map(ComponentValue::getId).toList());
 		assertEquals("https://shop.example.com", values.get(1).getValue());
@@ -122,7 +122,7 @@ public class ProviderInstallerTest {
 			}
 		};
 		assertEquals(List.of(ProviderInstaller.REDIRECT_VALUE),
-				installer.getValues(values(Map.of("domain", "my-shop"), "https://shop.example.com")).stream()
+				installer.getValues(values(Map.of("cognito.domain", "my-shop"), "https://shop.example.com")).stream()
 						.map(ComponentValue::getId).toList());
 	}
 

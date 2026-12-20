@@ -67,7 +67,7 @@ public class AppleSignInTest {
 
 			@Override
 			public Optional<String> getProperty(String name) {
-				return "domain".equals(name) ? Optional.of("my-shop") : Optional.empty();
+				return "cognito.domain".equals(name) ? Optional.of("my-shop") : Optional.empty();
 			}
 
 			@Override

@@ -36,6 +36,18 @@ public abstract class ProviderInstaller implements ComponentInstaller {
 	public static final String DOMAIN_NEED = "domain";
 
 	/**
+	 * Setting of the user pool's domain, the base's, kept in its own file.
+	 */
+	public static final String DOMAIN_SETTING = CognitoLoginManagedObjectSource.COMPONENT + "."
+			+ CognitoLoginManagedObjectSource.PROPERTY_DOMAIN;
+
+	/**
+	 * Setting of where the browser returns after signing in, the base's.
+	 */
+	public static final String CALLBACK_SETTING = CognitoLoginManagedObjectSource.COMPONENT + "."
+			+ CognitoLoginManagedObjectSource.PROPERTY_CALLBACK_URL;
+
+	/**
 	 * A user pool's domain, as Cognito allows: lower case letters, digits and
 	 * hyphens, not starting or ending with a hyphen, nor naming AWS, Amazon or
 	 * Cognito.
@@ -142,7 +154,7 @@ public abstract class ProviderInstaller implements ComponentInstaller {
 		needs.add(ComponentNeed.setting(DOMAIN_NEED,
 				"The start of the user pool's own sign in address, such as my-shop, shared by every provider."
 						+ " Lower case letters, digits and hyphens, not naming AWS, Amazon or Cognito.",
-				CognitoLoginManagedObjectSource.PROPERTY_DOMAIN, DOMAIN_PATTERN));
+				DOMAIN_SETTING, DOMAIN_PATTERN));
 		for (String detail : this.provider.getSecretDetails()) {
 			needs.add(ComponentNeed.secret(secretNeedId(detail), this.describeSecret(detail),
 					this.provider.getSecretName(detail)));
@@ -152,8 +164,8 @@ public abstract class ProviderInstaller implements ComponentInstaller {
 
 	@Override
 	public void install(ComponentInstallContext context) {
-		if (context.getProperty(CognitoLoginManagedObjectSource.PROPERTY_CALLBACK_URL).isEmpty()) {
-			context.setProperty(CognitoLoginManagedObjectSource.PROPERTY_CALLBACK_URL, CALLBACK_PATH);
+		if (context.getProperty(CALLBACK_SETTING).isEmpty()) {
+			context.setProperty(CALLBACK_SETTING, CALLBACK_PATH);
 		}
 	}
 
@@ -165,7 +177,7 @@ public abstract class ProviderInstaller implements ComponentInstaller {
 	@Override
 	public List<ComponentValue> getValues(ComponentValuesContext context) {
 		List<ComponentValue> values = new ArrayList<>();
-		context.getProperty(CognitoLoginManagedObjectSource.PROPERTY_DOMAIN)
+		context.getProperty(DOMAIN_SETTING)
 				.ifPresent((domain) -> values.add(new ComponentValue(REDIRECT_VALUE, this.describeRedirect(),
 						redirectAddress(domain, context.getRegion()))));
 		Optional<String> origin = this.describeOrigin();

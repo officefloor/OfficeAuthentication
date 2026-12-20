@@ -31,8 +31,6 @@ public class Application implements WoofExtensionServiceFactory, WoofExtensionSe
 		// START SNIPPET: signin
 		// Signs people in, with a session held on the server
 		CognitoHttpSecurity.addCognitoSecurity("SIGN_IN", context.getHttpSecurityArchitect(), office, (signIn) -> {
-			signIn.addProperty("domain", "my-shop");
-			signIn.addProperty("callback.url", "/api/auth/callback");
 		});
 		// END SNIPPET: signin
 

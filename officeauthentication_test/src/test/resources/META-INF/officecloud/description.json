@@ -1,0 +1,11 @@
+{
+	"name": "example",
+	"summary": "Signs in with the provider only for testing the kit itself.",
+	"useWhen": "Never in an application: only the kit's own tests.",
+	"installer": "net.officefloor.authentication.test.ExampleInstaller",
+	"requires": ["cognito"],
+	"kind": "sign-in",
+	"needs": [],
+	"configuration": [],
+	"guide": "description.md"
+}

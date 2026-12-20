@@ -2,17 +2,24 @@ package net.officefloor.authentication.test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.net.URL;
 import java.util.ArrayList;
+import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.ServiceLoader;
 import java.util.Set;
 
+import net.officefloor.authentication.provider.ProviderInstaller;
 import net.officefloor.cloud.cognito.CognitoHttpSecurity;
 import net.officefloor.cloud.cognito.CognitoUserPoolSettings;
 import net.officefloor.cloud.cognito.SignInEndpoints;
@@ -20,6 +27,7 @@ import net.officefloor.cloud.cognito.SignInPlugIn;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.CreateUserPoolClientRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.CreateUserPoolRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.ExplicitAuthFlowsType;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * <p>
@@ -234,6 +242,63 @@ public final class SignInPlugInCheck {
 	}
 
 	private SignInPlugInCheck() {
+	}
+
+	/**
+	 * Name of the base, which every sign in plug in requires.
+	 */
+	public static final String BASE = "cognito";
+
+	/**
+	 * Kind of every sign in plug in.
+	 */
+	public static final String KIND = "sign-in";
+
+	/**
+	 * Checks the plug in's description, as its build completed it, says it is a
+	 * way of signing in requiring the base, so the catalogue adds the base first.
+	 * A provider's names its installer, so the person is asked for its secrets.
+	 *
+	 * @param plugIn {@link SignInPlugIn}.
+	 */
+	@SuppressWarnings("unchecked")
+	public static void described(SignInPlugIn plugIn) {
+		Map<String, Object> description = null;
+		try {
+			Enumeration<URL> found = Thread.currentThread().getContextClassLoader()
+					.getResources("META-INF/officecloud/description.json");
+			ObjectMapper mapper = new ObjectMapper();
+			while (found.hasMoreElements()) {
+				try (InputStream input = found.nextElement().openStream()) {
+					Map<String, Object> read = mapper.readValue(input, Map.class);
+					if (plugIn.getId().equals(read.get("name"))) {
+						description = read;
+					}
+				}
+			}
+		} catch (IOException ex) {
+			throw new IllegalStateException("Failed to read the descriptions", ex);
+		}
+		assertNotNull(description, "Describe the plug in as a component named " + plugIn.getId()
+				+ ", in META-INF/officecloud/description.json, built by officecloud-maven-plugin");
+		assertEquals(KIND, description.get("kind"), "A way of signing in is of kind " + KIND);
+		assertTrue(((List<Object>) description.getOrDefault("requires", List.of())).contains(BASE),
+				"Requires " + BASE + ", so it is added first");
+		if (plugIn.getSignInProvider().isPresent()) {
+			assertNotNull(description.get("installer"), "A provider names its installer, so its secrets are asked for");
+			Object installer;
+			try {
+				installer = Class.forName(String.valueOf(description.get("installer")), true,
+						Thread.currentThread().getContextClassLoader()).getConstructor().newInstance();
+			} catch (Exception ex) {
+				throw new AssertionError("Installer " + description.get("installer")
+						+ " must be a class of the plug in, with a public constructor taking nothing", ex);
+			}
+			assertTrue(installer instanceof ProviderInstaller, "A provider's installer extends ProviderInstaller");
+			assertEquals(plugIn.getId(), ((ProviderInstaller) installer).getProvider().getId(),
+					"The installer is of this provider");
+			assertNotNull(description.get("needs"), "Its build writes the installer's needs");
+		}
 	}
 
 }

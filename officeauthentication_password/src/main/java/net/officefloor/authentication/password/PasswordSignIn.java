@@ -2,8 +2,10 @@ package net.officefloor.authentication.password;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 
+import net.officefloor.cloud.cloudformation.ComponentSettings;
 import net.officefloor.cloud.cognito.CognitoUserPoolSettings;
 import net.officefloor.cloud.cognito.SignInEndpoints;
 import net.officefloor.cloud.cognito.SignInPlugIn;
@@ -31,6 +33,17 @@ public class PasswordSignIn implements SignInPlugIn {
 	 * Identifier.
 	 */
 	public static final String ID = "password";
+
+	/**
+	 * Name of the component, as in the catalogue.
+	 */
+	public static final String COMPONENT = ID;
+
+	/**
+	 * File of its settings, such as <code>mfa.issuer</code>, which Java may
+	 * still give.
+	 */
+	public static final String SETTINGS_FILE = ComponentSettings.file("officeauthentication", COMPONENT);
 
 	/**
 	 * Property for the name shown for this application in authenticator apps.
@@ -70,6 +83,11 @@ public class PasswordSignIn implements SignInPlugIn {
 	@Override
 	public String getId() {
 		return ID;
+	}
+
+	@Override
+	public Optional<String> getSettingsFile() {
+		return Optional.of(SETTINGS_FILE);
 	}
 
 	@Override

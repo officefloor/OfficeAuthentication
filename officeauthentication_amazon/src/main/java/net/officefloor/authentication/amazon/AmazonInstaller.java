@@ -6,7 +6,6 @@ import java.util.List;
 import net.officefloor.authentication.provider.ProviderInstaller;
 import net.officefloor.cloud.cloudformation.ComponentValue;
 import net.officefloor.cloud.cloudformation.ComponentValuesContext;
-import net.officefloor.cloud.cognito.CognitoLoginManagedObjectSource;
 
 /**
  * Installs signing in with Amazon: what the person collects from
@@ -25,7 +24,7 @@ public class AmazonInstaller extends ProviderInstaller {
 	@Override
 	public List<ComponentValue> getValues(ComponentValuesContext context) {
 		List<ComponentValue> values = new ArrayList<>(super.getValues(context));
-		context.getProperty(CognitoLoginManagedObjectSource.PROPERTY_DOMAIN)
+		context.getProperty(ProviderInstaller.DOMAIN_SETTING)
 				.ifPresent((domain) -> values.add(new ComponentValue(USER_POOL_ADDRESS_VALUE,
 						"Allowed Origins, under Web Settings of the security profile, in Login with Amazon's console",
 						"https://" + domain + ".auth." + context.getRegion() + ".amazoncognito.com")));

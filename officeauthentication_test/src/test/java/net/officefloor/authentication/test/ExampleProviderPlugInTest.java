@@ -1,7 +1,5 @@
 package net.officefloor.authentication.test;
 
-import java.util.Optional;
-
 import net.officefloor.authentication.provider.ProviderInstaller;
 import net.officefloor.cloud.cognito.SignInPlugIn;
 
@@ -19,23 +17,7 @@ public class ExampleProviderPlugInTest extends ProviderPlugInTest {
 
 	@Override
 	protected ProviderInstaller createInstaller() {
-		return new ProviderInstaller(new ExampleSignIn()) {
-
-			@Override
-			protected String describeSecret(String detail) {
-				return "The " + detail + " of the client, in the provider's console";
-			}
-
-			@Override
-			protected String describeRedirect() {
-				return "Redirect addresses, in the provider's console";
-			}
-
-			@Override
-			protected Optional<String> describeOrigin() {
-				return Optional.of("Origins, in the provider's console");
-			}
-		};
+		return new ExampleInstaller();
 	}
 
 }
