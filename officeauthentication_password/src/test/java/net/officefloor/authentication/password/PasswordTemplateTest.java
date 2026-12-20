@@ -74,6 +74,14 @@ public class PasswordTemplateTest {
 		SignIn signIn = template.getSignIns().get("cognito-login-auth");
 		assertEquals("/auth/login", signIn.getPath());
 
+		// An administrator of the live application is made with a user name and password
+		net.officefloor.cloud.cloudformation.AdministratorWay way = template.getAdministratorWays()
+				.get(PasswordSignIn.ID);
+		assertEquals("User name and password", way.getLabel());
+		assertEquals(null, way.getSignInPath(), "Typed on the page");
+		assertEquals(Map.of(net.officefloor.cloud.cognito.CognitoUsersDeployment.MODE,
+				net.officefloor.cloud.cognito.CognitoUsersDeployment.MODE_ADMINISTRATOR), way.getSettings());
+
 		// The user pool's password policy and its app client's flow
 		Map<String, CloudFormationTemplate.Resource> resources = template.getResources();
 		@SuppressWarnings("unchecked")

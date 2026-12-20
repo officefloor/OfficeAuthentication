@@ -91,6 +91,11 @@ public class PasswordSignIn implements SignInPlugIn {
 	}
 
 	@Override
+	public boolean isAdministratorByPassword() {
+		return true;
+	}
+
+	@Override
 	public void userPool(CreateUserPoolRequest.Builder request, Function<String, String> settings) {
 		boolean isSignUp = Boolean.parseBoolean(settings.apply(PROPERTY_SIGN_UP));
 		request
