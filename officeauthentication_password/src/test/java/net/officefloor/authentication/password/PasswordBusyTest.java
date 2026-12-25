@@ -112,6 +112,8 @@ public class PasswordBusyTest {
 
 	@AfterAll
 	public static void stopServer() throws Exception {
+		// Tests after this one run on the same thread, so would get this one's client
+		DynamoDbConnect.setDynamoDbClientFactory(null);
 		if (officeFloor != null) {
 			officeFloor.close();
 		}
