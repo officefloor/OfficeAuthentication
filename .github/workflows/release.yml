@@ -81,6 +81,15 @@ jobs:
         fi
         echo "officecloud-version is $value"
 
+    # A flaw found is fixed first, so it never goes out. Without tests, as the
+    # release after this runs them
+    - name: No known flaws in what it depends on
+      run: |
+        mvn -B -ntp -f pom.xml -Drevision=${{ steps.version.outputs.release }} \
+          package dependency:list -DskipTests -DincludeScope=runtime \
+          -DoutputFile="$RUNNER_TEMP/dependencies.txt" -DappendOutput=true
+        .github/known-flaws.py "$RUNNER_TEMP/dependencies.txt"
+
     - name: Release to Maven Central
       run: |
         mvn -B -ntp -f pom.xml \

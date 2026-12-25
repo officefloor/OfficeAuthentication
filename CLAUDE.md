@@ -41,7 +41,7 @@ The rules of OfficeCloud apply here: see `~/OfficeCloud/CLAUDE.md`. In particula
 
 * `./build-local.sh` installs into the local Maven repository without testing. `./test-local.sh` tests, against AWS Emulator in Docker.
 * OfficeBootstrap's `build-all.sh` runs both, after OfficeCloud.
-* CI is `.github/workflows/ci.yml`, which builds OfficeCloud from its `main` first. `.github/workflows/release.yml`, run by hand on `main`, releases to Maven Central, after OfficeCloud and before OfficeBuild. It refuses to while `officecloud-version` is a snapshot.
+* CI is `.github/workflows/ci.yml`, which builds OfficeCloud from its `main` first. `.github/workflows/release.yml`, run by hand on `main`, releases to Maven Central, after OfficeCloud and before OfficeBuild. It refuses to while `officecloud-version` is a snapshot, or what it depends on has a known flaw, checked by `.github/known-flaws.py`: see Known flaws in OfficeCloud's `docs/build-and-release.md`.
 * The `bom` has no parent, so importing it brings nothing else. So the release profile is in both `pom.xml` and `bom/pom.xml`, and so is `revision`, which the release moves in both.
 * Tests against AWS Emulator need Docker, which the sandbox can not reach, so run Maven outside it.
 * Each module's guide is built from `description.md` by `officecloud-maven-plugin`, compiling its example application in `src/test`, with an API path in `src/test/example`, as WoOF starts an HTTP server only for an application with one.
