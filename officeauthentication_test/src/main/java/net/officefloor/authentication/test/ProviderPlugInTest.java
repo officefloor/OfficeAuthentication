@@ -190,6 +190,8 @@ public abstract class ProviderPlugInTest extends SignInPlugInTest {
 				.identityProvider();
 		assertEquals(provider.getProviderType(), stored.providerType());
 		assertEquals(provider.getAuthorizeScopes(), stored.providerDetails().get(SignInProvider.AUTHORIZE_SCOPES));
+		assertTrue(provider.getAttributeMapping().keySet().containsAll(List.of("email", "name")),
+				"Gives the person's email and name");
 		for (Map.Entry<String, String> mapping : provider.getAttributeMapping().entrySet()) {
 			assertEquals(mapping.getValue(), stored.attributeMapping().get(mapping.getKey()), mapping.getKey());
 		}

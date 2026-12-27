@@ -1,6 +1,7 @@
 package net.officefloor.authentication.apple;
 
 import java.util.List;
+import java.util.Map;
 
 import net.officefloor.cloud.cognito.provider.SignInProvider;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.IdentityProviderTypeType;
@@ -48,6 +49,11 @@ public class AppleSignIn extends SignInProvider {
 	@Override
 	public String getLabel() {
 		return "Apple";
+	}
+
+	@Override
+	public Map<String, String> getAttributeMapping() {
+		return Map.of("email", "email", "name", "name", "given_name", "firstName", "family_name", "lastName");
 	}
 
 }
