@@ -26,11 +26,12 @@ Never give them in Java, and never put a secret in code or a file. OfficeCloud k
 
 The person does each step themselves in the web window, signed in to their own account, and agrees to Facebook's terms themselves. Guide them through it.
 
-1. In Meta for Developers, the person makes an app, choosing to authenticate people with Facebook Login, and a business portfolio if asked.
-2. Under Facebook Login, Settings, they give the `redirect-address` from `component_values` as a Valid OAuth Redirect URI.
-3. Under App settings, Basic, they give the address of the privacy policy page, `<application-address>/privacy`, and of the page saying how a person has their data deleted, `<application-address>/data-deletion`, as Facebook asks for both.
-4. They type the App ID and App secret into the page when asked for `client-id` and `client-secret`, never to you.
-5. They switch the app to Live, so people outside the business may sign in.
+1. In Meta for Developers, the person makes an app, choosing to authenticate people with Facebook Login, and a business portfolio if asked. Under Use cases, Customize, they add the `email` permission.
+2. Under Facebook Login, Settings, which may be under Use cases, Customize, they give the `redirect-address` from `component_values` as a Valid OAuth Redirect URI.
+3. Under App settings, Basic, they give the `user-pool-domain` from `component_values` under App Domains, and add the Website platform with `https://` and the same domain as its Site URL. Without these, signing in shows "Can't load URL", as the domain isn't included in the app's domains.
+4. There too, they give the address of the privacy policy page, `<application-address>/privacy`, and of the page saying how a person has their data deleted, `<application-address>/data-deletion`, as Facebook asks for both.
+5. They type the App ID and App secret into the page when asked for `client-id` and `client-secret`, never to you.
+6. They switch the app to Live, so people outside the business may sign in. Until then only those given a role in the app may. Facebook may ask to verify the business, and for Advanced Access to `email`, first.
 
 %{include|resource=META-INF/officeauthentication/provider.md}
 
