@@ -318,14 +318,17 @@ public class PasswordLogin {
 	 *
 	 * @param username User name.
 	 * @param code     Code from the email.
+	 * @throws EmailTakenException  If the email already has an account.
 	 * @throws LoginFailedException If the code is wrong or expired.
 	 */
 	public void confirmSignUp(String username, String code) throws LoginFailedException {
 		try {
 			this.login.getClient().confirmSignUp((request) -> request.clientId(this.login.getClientId()).username(username)
 					.confirmationCode(code).secretHash(this.login.secretHash(username)));
+		} catch (AliasExistsException ex) {
+			throw new EmailTakenException(ex);
 		} catch (CodeMismatchException | ExpiredCodeException | InvalidParameterException | NotAuthorizedException
-				| UserNotFoundException | AliasExistsException ex) {
+				| UserNotFoundException ex) {
 			throw new LoginFailedException(INCORRECT_CODE_OR_USER, ex);
 		}
 	}

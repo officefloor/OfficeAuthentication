@@ -145,6 +145,34 @@ public class PasswordAccountTest {
 		assertEquals(HttpStatus.OK, login("new.user@example.com", PASSWORD).getStatus());
 	}
 
+	/**
+	 * Signing up again, under another user name, with an email that has an
+	 * account.
+	 */
+	@UsesAwsEmulatorTest
+	public void signUpWithEmailOfAnAccount() throws Exception {
+		signUp("first-user", PASSWORD, "again@example.com");
+		assertEquals(HttpStatus.NO_CONTENT, post("/auth/signup/confirm",
+				Map.of("username", "first-user", "code", cognito.emailedCode("first-user"))).getStatus());
+
+		// Signing up does not say so, as anyone may ask it
+		assertEquals(HttpStatus.ACCEPTED, signUp("second-user", PASSWORD, "again@example.com").getStatus());
+		String code = cognito.emailedCode("second-user");
+
+		// Nor does a wrong code
+		MockHttpResponse wrong = post("/auth/signup/confirm", Map.of("username", "second-user", "code", "000000"));
+		assertEquals(HttpStatus.BAD_REQUEST, wrong.getStatus());
+		assertEquals(PasswordLogin.INCORRECT_CODE_OR_USER, json(wrong).path("error").asString());
+
+		// The code shows the email is theirs
+		MockHttpResponse taken = post("/auth/signup/confirm", Map.of("username", "second-user", "code", code));
+		assertEquals(HttpStatus.CONFLICT, taken.getStatus());
+		assertEquals(EmailTakenException.EMAIL_TAKEN, json(taken).path("error").asString());
+
+		// The first account still signs in by it
+		assertEquals("first-user", json(login("again@example.com", PASSWORD)).path("username").asString());
+	}
+
 	@UsesAwsEmulatorTest
 	public void signUpResend() throws Exception {
 		signUp("resend-user", PASSWORD, "resend@example.com");

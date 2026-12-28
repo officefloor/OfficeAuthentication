@@ -214,7 +214,8 @@ public class PasswordEndpoints {
 	/**
 	 * <code>POST signup/confirm</code>: confirms a sign up with
 	 * <code>{"username", "code"}</code>, the code emailed. Answers
-	 * <code>204</code>, then the user signs in.
+	 * <code>204</code>, then the user signs in, <code>400</code> if the code is
+	 * wrong, or <code>409</code> if the email already has an account.
 	 *
 	 * @param connection     {@link ServerHttpConnection}.
 	 * @param login          {@link CognitoLogin}.
@@ -235,6 +236,9 @@ public class PasswordEndpoints {
 		}
 		try {
 			PasswordLogin.of(login).confirmSignUp(username, code);
+		} catch (EmailTakenException ex) {
+			SignInHttp.sendError(connection, HttpStatus.CONFLICT, ex.getMessage());
+			return;
 		} catch (LoginFailedException ex) {
 			SignInHttp.sendError(connection, HttpStatus.BAD_REQUEST, ex.getMessage());
 			return;

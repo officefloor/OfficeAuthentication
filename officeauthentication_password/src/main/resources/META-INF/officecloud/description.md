@@ -67,7 +67,7 @@ The front end signs in through these, beside the base's `GET /api/auth/me` and `
 | `POST /api/auth/password/change` | Changes the signed in person's with `{"password", "newPassword"}` |
 | `POST /api/auth/users` | An administrator invites a person with `{"username", "email"}`. Cognito emails them a temporary password |
 | `POST /api/auth/signup` | When `sign.up` is `true`, a person signs themselves up with `{"username", "password", "email", "captcha"}`, and is emailed a code |
-| `POST /api/auth/signup/confirm` | Confirms their email with `{"username", "code"}` |
+| `POST /api/auth/signup/confirm` | Confirms their email with `{"username", "code"}`. Answers `204`, `400` for a wrong code, or `409` when the email already has an account |
 | `POST /api/auth/signup/resend` | Emails another code, with `{"username", "captcha"}` |
 | `GET /api/auth/mfa`, `POST /api/auth/mfa/setup`, `/mfa/confirm` and `/mfa/disable` | The signed in person manages their authenticator app |
 
@@ -76,6 +76,7 @@ Guessing passwords is slowed by Cognito, which locks a person out for a while af
 ## The pages
 
 * A sign in form, with a link to reset a forgotten password. Show the same message for a wrong user name as for a wrong password, as the endpoint does, so nobody learns who has an account.
+* Where people sign themselves up, a page for the code emailed. Signing up with an email that already has an account is only found out here, as `409`, once the code shows the email is theirs. Say "You already have an account with that email", with a button to sign in and one to reset the password, never that the code did not work. Where the application has other ways of signing in, say they may have used one of those.
 * A page to set a password on first signing in, and one for the authenticator app's code when asked for.
 * A page where the signed in person adds or removes their authenticator app.
 * For an administrator, a page inviting a person by user name and email.
