@@ -4,13 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.net.InetSocketAddress;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -19,14 +17,13 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-import com.sun.net.httpserver.HttpServer;
-
 import net.officefloor.activity.compose.build.ComposeArchitect;
 import net.officefloor.activity.compose.build.ComposeEmployer;
 import net.officefloor.cloud.awsemulator.AbstractAwsEmulatorConnectJunit;
 import net.officefloor.cloud.awsemulator.AwsEmulatorExtension;
 import net.officefloor.cloud.awsemulator.UsesAwsEmulatorTest;
 import net.officefloor.cloud.cloudformation.AfterDeploymentContext;
+import net.officefloor.cloud.cloudformation.LocalMessage;
 import net.officefloor.cloud.cloudformation.LocalStandIn;
 import net.officefloor.cloud.cloudformation.LocalStandInType;
 import net.officefloor.cloud.cognito.CognitoHttpSecurity;
@@ -53,7 +50,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Tests a person resets a forgotten password while the application runs
- * locally, reading the emailed code on the page standing in for email.
+ * locally, reading the emailed code in the messages caught.
  *
  * @author Daniel Sagenschneider
  */
@@ -132,47 +129,40 @@ public class PasswordLocalMailboxTest {
 							AttributeType.builder().name("email_verified").value("true").build()));
 		}
 
-		// Started as a local run starts it, serving its page
+		// Started as a local run starts it, catching its messages
 		try (LocalStandInType.Started started = standIn.start(null, context())) {
-			HttpServer page = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-			started.getRoutes().forEach(page::createContext);
-			page.start();
-			try {
-				String address = "http://127.0.0.1:" + page.getAddress().getPort() + CognitoLocalMailbox.PATH;
-				assertTrue(read(address, false).contains("No email has been sent yet."), "Empty to start");
+			Supplier<List<LocalMessage>> messages = started.getMessages().get();
+			assertTrue(messages.get().isEmpty(), "Empty to start");
 
-				// Forgot the password, so the code is on the page
-				assertEquals(HttpStatus.ACCEPTED, post("/auth/password/forgot", Map.of("username", USER, "captcha", recaptcha.token())).getStatus());
-				String shown = read(address, true);
-				assertTrue(shown.contains("To " + USER) && shown.contains("To reset a forgotten password."), shown);
-				Matcher code = Pattern.compile("<code>([^<]+)</code>").matcher(shown);
-				assertTrue(code.find(), shown);
+			// Forgot the password, so the code is in a message
+			assertEquals(HttpStatus.ACCEPTED, post("/auth/password/forgot",
+					Map.of("username", USER, "captcha", recaptcha.token())).getStatus());
+			LocalMessage message = read(messages);
+			assertEquals(LocalMessage.EMAIL, message.kind());
+			assertEquals("mailbox@example.com", message.to());
+			assertEquals("Reset your password", message.subject());
+			assertTrue(message.text().contains("User name: " + USER), "Says who it is for");
+			assertTrue(Math.abs(System.currentTimeMillis() - message.sent()) < 60_000, "Sent now");
+			Matcher code = Pattern.compile("Code: (\\S+)").matcher(message.text());
+			assertTrue(code.find(), "Has the code");
 
-				// Reset with it
-				assertEquals(HttpStatus.NO_CONTENT, post("/auth/password/reset",
-						Map.of("username", USER, "code", code.group(1), "password", NEW_PASSWORD)).getStatus());
-				assertEquals(HttpStatus.OK, post("/auth/login", Map.of("username", USER, "password", NEW_PASSWORD))
-						.getStatus());
-			} finally {
-				page.stop(0);
-			}
+			// Reset with it
+			assertEquals(HttpStatus.NO_CONTENT, post("/auth/password/reset",
+					Map.of("username", USER, "code", code.group(1), "password", NEW_PASSWORD)).getStatus());
+			assertEquals(HttpStatus.OK,
+					post("/auth/login", Map.of("username", USER, "password", NEW_PASSWORD)).getStatus());
 		}
 	}
 
 	/**
-	 * Reads the page, waiting a few seconds for an email when one is expected.
+	 * Reads the only message, waiting a few seconds for it.
 	 */
-	private static String read(String address, boolean isEmail) throws Exception {
-		HttpClient client = HttpClient.newHttpClient();
-		for (int attempt = 0;; attempt++) {
-			HttpResponse<String> response = client.send(HttpRequest.newBuilder(URI.create(address)).GET().build(),
-					HttpResponse.BodyHandlers.ofString());
-			assertEquals(200, response.statusCode());
-			if (!isEmail || response.body().contains("<code>") || (attempt >= 50)) {
-				return response.body();
-			}
+	private static LocalMessage read(Supplier<List<LocalMessage>> messages) throws Exception {
+		for (int attempt = 0; messages.get().isEmpty() && (attempt < 50); attempt++) {
 			Thread.sleep(200);
 		}
+		assertEquals(1, messages.get().size());
+		return messages.get().get(0);
 	}
 
 	/**
