@@ -109,4 +109,30 @@ public class PasswordTemplateTest {
 		assertTrue(!rules.contains("/auth/logout"), "Only guessing and email sending are limited");
 	}
 
+	/**
+	 * reCAPTCHA's keys are asked for, the page may load it, and a local run
+	 * stands in for it.
+	 */
+	@Test
+	public void describesRecaptcha() throws Exception {
+		CloudFormationTemplate template = describe();
+		for (String name : new String[] { Recaptcha.SITE_KEY, Recaptcha.SECRET_KEY }) {
+			CloudFormationTemplate.SecretRequirement secret = template.getSecrets().stream()
+					.filter((required) -> name.equals(required.getName())).findFirst().orElseThrow();
+			assertEquals(CloudFormationTemplate.SecretSource.PROVIDED, secret.getSource(), name);
+			assertEquals(CloudFormationTemplate.LocalSecret.TEXT, secret.getLocal(), name);
+		}
+		assertTrue(new PasswordInstaller().getNeeds().stream().flatMap((need) -> need.getSecrets().stream()).toList()
+				.equals(List.of(Recaptcha.SITE_KEY, Recaptcha.SECRET_KEY)), "Each asked for when added");
+		String policy = String
+				.valueOf(net.officefloor.cloud.cloudformation.ContentSecurityPolicy.of(template).getPolicy());
+		assertTrue(policy.contains(
+				"script-src 'self' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/"), policy);
+		assertTrue(policy.contains(
+				"frame-src 'self' https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/"), policy);
+		assertEquals(RecaptchaLocal.TYPE, template.getLocalStandIns().get(RecaptchaLocal.TYPE).getType());
+		assertTrue(java.util.ServiceLoader.load(net.officefloor.cloud.cloudformation.LocalStandInType.class).stream()
+				.anyMatch((type) -> type.type() == RecaptchaLocal.class), "Found to start it");
+	}
+
 }

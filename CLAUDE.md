@@ -22,7 +22,7 @@ Public repository: https://github.com/officefloor/OfficeAuthentication. Licence:
 | Module | Holds |
 | --- | --- |
 | `officeauthentication_provider` | `ProviderInstaller`, the installer of a provider's plug in: the user pool's `domain` and each secret the provider issues as needs, `callback.url` set if not yet, and the provider console's redirect address and the application's address as values. `META-INF/officeauthentication/provider.md`, the guide every provider includes |
-| `officeauthentication_password` | `PasswordSignIn`, its endpoints, `PasswordLogin` and `PasswordSessions`: signing in, MFA, invitations, sign up with a captcha, and resetting and changing a password. Its policy, MFA and AWS WAF rules on the user pool |
+| `officeauthentication_password` | `PasswordSignIn`, its endpoints, `PasswordLogin` and `PasswordSessions`: signing in, MFA, invitations, sign up, `Recaptcha` guarding every email sent to someone not signed in, with `RecaptchaLocal` standing in for Google locally, and resetting and changing a password. Its policy, MFA and AWS WAF rules on the user pool |
 | `officeauthentication_google`, `_facebook`, `_apple`, `_amazon`, `_linkedin` | Each provider, its installer naming where each secret and address is in that provider's console, and its guide of the steps there |
 | `bom` | The modules, for the platform to import, with `officecloud.catalogue` so the catalogue reads their descriptions |
 | `officeauthentication_test` | `SignInPlugInCheck`, the checks: found on the class path, a valid id, the user pool's fixed settings and the app client's kept, and endpoints not clashing with the base's. `SignInPlugInTest` runs them. `ProviderPlugInTest` adds the installer's checks and signing in through the stand in against AWS Emulator |

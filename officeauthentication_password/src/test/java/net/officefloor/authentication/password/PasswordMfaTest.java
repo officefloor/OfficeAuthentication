@@ -78,6 +78,10 @@ public class PasswordMfaTest {
 		return extension;
 	}
 
+	@RegisterExtension
+	@Order(4)
+	static final RecaptchaExtension recaptcha = new RecaptchaExtension(secrets);
+
 	private static MockHttpServer server;
 
 	private static OfficeFloor officeFloor;

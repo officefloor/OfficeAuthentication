@@ -1,7 +1,6 @@
 package net.officefloor.authentication.password;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -11,7 +10,7 @@ import net.officefloor.cloud.cognito.CrossSiteCheck;
 import net.officefloor.cloud.cognito.LoginFailedException;
 import net.officefloor.cloud.cognito.NotPermittedException;
 import net.officefloor.cloud.cognito.SignInHttp;
-import net.officefloor.cloud.cognito.captcha.Captcha;
+import net.officefloor.cloud.secrets.Secrets;
 import net.officefloor.server.http.HttpRequest;
 import net.officefloor.server.http.HttpRequestCookie;
 import net.officefloor.server.http.HttpResponse;
@@ -36,6 +35,11 @@ public class PasswordEndpoints {
 	 * Message when the CAPTCHA is not solved.
 	 */
 	public static final String CAPTCHA_FAILED = "Please complete the check that you are a person";
+
+	/**
+	 * Message when the CAPTCHA can not be checked.
+	 */
+	public static final String CAPTCHA_UNAVAILABLE = "The check that you are a person is not working just now. Please try again later";
 
 	/**
 	 * <code>POST login</code>: signs in with <code>{"username", "password"}</code>
@@ -166,26 +170,25 @@ public class PasswordEndpoints {
 	/**
 	 * <code>POST signup</code>: signs a new user up with
 	 * <code>{"username", "password", "email", "captcha"}</code>, where
-	 * <code>captcha</code> is the solution to the challenge from
-	 * <code>GET captcha</code>. Cognito emails a code to confirm the email. Answers <code>202</code> with
+	 * <code>captcha</code> is the token reCAPTCHA gave the page. Cognito emails a code to confirm the email. Answers <code>202</code> with
 	 * <code>{"codeSentTo"}</code>, the masked email. Only when sign up is turned
 	 * on, otherwise <code>404</code>.
 	 *
 	 * @param connection     {@link ServerHttpConnection}.
 	 * @param login          {@link CognitoLogin}.
 	 * @param crossSiteCheck {@link CrossSiteCheck}.
+	 * @param secrets        {@link Secrets} holding reCAPTCHA's keys.
 	 * @throws IOException If fails to write the response.
 	 */
 	public void signUp(ServerHttpConnection connection, CognitoLogin login, CrossSiteCheck crossSiteCheck,
-			Captcha captcha) throws IOException {
+			Secrets secrets) throws IOException {
 		if (!checkSignUp(connection, login, crossSiteCheck)) {
 			return;
 		}
 		JsonNode body = SignInHttp.readJson(connection.getRequest());
 
 		// A person, not a script, must be signing up
-		if (!captcha.verify(body.path("captcha").asString(null))) {
-			SignInHttp.sendError(connection, HttpStatus.BAD_REQUEST, CAPTCHA_FAILED);
+		if (!checkPerson(connection, body, secrets)) {
 			return;
 		}
 
@@ -241,19 +244,25 @@ public class PasswordEndpoints {
 
 	/**
 	 * <code>POST signup/resend</code>: emails a new sign up code, for
-	 * <code>{"username"}</code>. Always answers <code>202</code>.
+	 * <code>{"username", "captcha"}</code>, <code>captcha</code> being the token
+	 * reCAPTCHA gave the page. Always answers <code>202</code> once checked.
 	 *
 	 * @param connection     {@link ServerHttpConnection}.
 	 * @param login          {@link CognitoLogin}.
 	 * @param crossSiteCheck {@link CrossSiteCheck}.
+	 * @param secrets        {@link Secrets} holding reCAPTCHA's keys.
 	 * @throws IOException If fails to write the response.
 	 */
-	public void signUpResend(ServerHttpConnection connection, CognitoLogin login, CrossSiteCheck crossSiteCheck)
-			throws IOException {
+	public void signUpResend(ServerHttpConnection connection, CognitoLogin login, CrossSiteCheck crossSiteCheck,
+			Secrets secrets) throws IOException {
 		if (!checkSignUp(connection, login, crossSiteCheck)) {
 			return;
 		}
-		String username = SignInHttp.readJson(connection.getRequest()).path("username").asString(null);
+		JsonNode body = SignInHttp.readJson(connection.getRequest());
+		if (!checkPerson(connection, body, secrets)) {
+			return;
+		}
+		String username = body.path("username").asString(null);
 		if (!SignInHttp.isBlank(username)) {
 			PasswordLogin.of(login).resendSignUpCode(username);
 		}
@@ -262,21 +271,27 @@ public class PasswordEndpoints {
 
 	/**
 	 * <code>POST password/forgot</code>: emails a code to reset the password,
-	 * for <code>{"username"}</code>, a user name or verified email. Always
-	 * answers <code>202</code>, so it does not reveal who has an account.
+	 * for <code>{"username", "captcha"}</code>, a user name or verified email, and
+	 * the token reCAPTCHA gave the page. Always answers <code>202</code> once
+	 * checked, so it does not reveal who has an account.
 	 *
 	 * @param connection     {@link ServerHttpConnection}.
 	 * @param login          {@link CognitoLogin}.
 	 * @param crossSiteCheck {@link CrossSiteCheck}.
+	 * @param secrets        {@link Secrets} holding reCAPTCHA's keys.
 	 * @throws IOException If fails to write the response.
 	 */
-	public void passwordForgot(ServerHttpConnection connection, CognitoLogin login, CrossSiteCheck crossSiteCheck)
-			throws IOException {
+	public void passwordForgot(ServerHttpConnection connection, CognitoLogin login, CrossSiteCheck crossSiteCheck,
+			Secrets secrets) throws IOException {
 		if (crossSiteCheck.isCrossSiteChange(connection.getRequest())) {
 			SignInHttp.sendError(connection, HttpStatus.FORBIDDEN, "Not allowed from another site");
 			return;
 		}
-		String username = SignInHttp.readJson(connection.getRequest()).path("username").asString(null);
+		JsonNode body = SignInHttp.readJson(connection.getRequest());
+		if (!checkPerson(connection, body, secrets)) {
+			return;
+		}
+		String username = body.path("username").asString(null);
 		if (!SignInHttp.isBlank(username)) {
 			PasswordLogin.of(login).forgotPassword(username);
 		}
@@ -349,25 +364,43 @@ public class PasswordEndpoints {
 	}
 
 	/**
-	 * <code>GET captcha</code>: the challenge to solve before signing up, as
-	 * ALTCHA's challenge JSON. Only when sign up is turned on, otherwise
-	 * <code>404</code>.
+	 * <code>GET captcha</code>: what the page needs to show reCAPTCHA's checkbox
+	 * before an email is sent, as <code>{"siteKey", "script"}</code>.
 	 *
 	 * @param connection {@link ServerHttpConnection}.
-	 * @param login      {@link CognitoLogin}.
-	 * @param captcha    {@link Captcha}.
+	 * @param secrets    {@link Secrets} holding the site key.
 	 * @throws IOException If fails to write the response.
 	 */
-	public void captcha(ServerHttpConnection connection, CognitoLogin login, Captcha captcha) throws IOException {
-		if (!PasswordLogin.of(login).isSignUpEnabled()) {
-			SignInHttp.sendError(connection, HttpStatus.NOT_FOUND, "Sign up is not available");
-			return;
+	public void captcha(ServerHttpConnection connection, Secrets secrets) throws IOException {
+		Recaptcha recaptcha = new Recaptcha(secrets);
+		Map<String, Object> answer = new LinkedHashMap<>();
+		answer.put("siteKey", recaptcha.getSiteKey());
+		answer.put("script", recaptcha.getScript());
+		SignInHttp.sendJson(connection, HttpStatus.OK, answer);
+	}
+
+	/**
+	 * Checks a person, not a script, makes the request, before anything that
+	 * sends an email to someone not signed in.
+	 *
+	 * @param connection {@link ServerHttpConnection}, answered if refused.
+	 * @param body       Body of the request, with its <code>captcha</code>.
+	 * @param secrets    {@link Secrets} holding the keys.
+	 * @return <code>true</code> to carry on.
+	 * @throws IOException If fails to write the response.
+	 */
+	private static boolean checkPerson(ServerHttpConnection connection, JsonNode body, Secrets secrets)
+			throws IOException {
+		switch (new Recaptcha(secrets).verify(body.path("captcha").asString(null))) {
+		case PASSED:
+			return true;
+		case UNAVAILABLE:
+			SignInHttp.sendError(connection, HttpStatus.SERVICE_UNAVAILABLE, CAPTCHA_UNAVAILABLE);
+			return false;
+		default:
+			SignInHttp.sendError(connection, HttpStatus.BAD_REQUEST, CAPTCHA_FAILED);
+			return false;
 		}
-		HttpResponse response = connection.getResponse();
-		response.setStatus(HttpStatus.OK);
-		response.setContentType("application/json", StandardCharsets.UTF_8);
-		response.getHeaders().addHeader("Cache-Control", "no-store");
-		response.getEntityWriter().write(captcha.createChallenge());
 	}
 
 	/**

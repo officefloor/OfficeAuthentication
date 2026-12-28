@@ -97,6 +97,10 @@ public class PasswordLoginTest {
 	static final CognitoExtension cognito = new CognitoExtension(emulator, secrets).user(ADMIN, PASSWORD, "admin")
 			.user(PLAIN, PASSWORD);
 
+	@RegisterExtension
+	@Order(4)
+	static final RecaptchaExtension recaptcha = new RecaptchaExtension(secrets);
+
 	private static MockHttpServer server;
 
 	private static OfficeFloor officeFloor;
@@ -182,7 +186,6 @@ public class PasswordLoginTest {
 		assertEquals(HttpStatus.NOT_FOUND,
 				server.send(post("/auth/signup").header("Content-Type", "application/json").entity(body)).getStatus());
 		assertEquals(HttpStatus.NOT_FOUND, server.send(post("/auth/signup/confirm")).getStatus());
-		assertEquals(HttpStatus.NOT_FOUND, server.send(MockHttpServer.mockRequest("/auth/captcha")).getStatus());
 	}
 
 	@UsesAwsEmulatorTest

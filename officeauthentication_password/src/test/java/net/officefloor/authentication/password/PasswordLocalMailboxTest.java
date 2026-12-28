@@ -80,6 +80,10 @@ public class PasswordLocalMailboxTest {
 	@Order(3)
 	static final CognitoExtension cognito = new CognitoExtension(emulator, secrets).user(USER, PASSWORD);
 
+	@RegisterExtension
+	@Order(4)
+	static final RecaptchaExtension recaptcha = new RecaptchaExtension(secrets);
+
 	private static MockHttpServer server;
 
 	private static OfficeFloor officeFloor;
@@ -138,7 +142,7 @@ public class PasswordLocalMailboxTest {
 				assertTrue(read(address, false).contains("No email has been sent yet."), "Empty to start");
 
 				// Forgot the password, so the code is on the page
-				assertEquals(HttpStatus.ACCEPTED, post("/auth/password/forgot", Map.of("username", USER)).getStatus());
+				assertEquals(HttpStatus.ACCEPTED, post("/auth/password/forgot", Map.of("username", USER, "captcha", recaptcha.token())).getStatus());
 				String shown = read(address, true);
 				assertTrue(shown.contains("To " + USER) && shown.contains("To reset a forgotten password."), shown);
 				Matcher code = Pattern.compile("<code>([^<]+)</code>").matcher(shown);

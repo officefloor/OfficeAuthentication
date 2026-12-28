@@ -12,7 +12,6 @@ import net.officefloor.cloud.cognito.CognitoSessions;
 import net.officefloor.cloud.cognito.NotPermittedException;
 import java.nio.charset.StandardCharsets;
 import java.security.Principal;
-import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -23,7 +22,6 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import net.officefloor.activity.compose.build.ComposeArchitect;
 import net.officefloor.activity.compose.build.ComposeEmployer;
-import net.officefloor.cloud.cognito.test.AltchaSolver;
 import net.officefloor.cloud.cognito.test.CognitoExtension;
 import net.officefloor.cloud.awsemulator.AbstractAwsEmulatorConnectJunit;
 import net.officefloor.cloud.awsemulator.AwsEmulatorExtension;
@@ -79,6 +77,13 @@ public class PasswordAccountTest {
 	@Order(3)
 	static final CognitoExtension cognito = new CognitoExtension(emulator, secrets).setting(PasswordSignIn.PROPERTY_SIGN_UP, "true").emailCodes()
 			.user(ADMIN, PASSWORD, "admin").user(PLAIN, PASSWORD);
+
+	/**
+	 * Stands in for Google's reCAPTCHA.
+	 */
+	@RegisterExtension
+	@Order(4)
+	static final RecaptchaExtension recaptcha = new RecaptchaExtension(secrets);
 
 	private static MockHttpServer server;
 
@@ -144,11 +149,11 @@ public class PasswordAccountTest {
 	public void signUpResend() throws Exception {
 		signUp("resend-user", PASSWORD, "resend@example.com");
 		cognito.emailedCode("resend-user");
-		assertEquals(HttpStatus.ACCEPTED, post("/auth/signup/resend", Map.of("username", "resend-user")).getStatus());
+		assertEquals(HttpStatus.ACCEPTED, post("/auth/signup/resend", Map.of("username", "resend-user", "captcha", captcha())).getStatus());
 		String code = cognito.emailedCode("resend-user");
 		assertEquals(HttpStatus.NO_CONTENT,
 				post("/auth/signup/confirm", Map.of("username", "resend-user", "code", code)).getStatus());
-		assertEquals(HttpStatus.ACCEPTED, post("/auth/signup/resend", Map.of("username", "no-such-user")).getStatus(),
+		assertEquals(HttpStatus.ACCEPTED, post("/auth/signup/resend", Map.of("username", "no-such-user", "captcha", captcha())).getStatus(),
 				"Same answer for an unknown user");
 	}
 
@@ -171,46 +176,49 @@ public class PasswordAccountTest {
 		assertEquals(HttpStatus.FORBIDDEN, otherSite.getStatus());
 	}
 
+	/**
+	 * No email is ever sent to someone not signed in without reCAPTCHA.
+	 */
 	@UsesAwsEmulatorTest
-	public void signUpNeedsCaptcha() throws Exception {
-		Map<String, String> details = Map.of("username", "bot-user", "password", PASSWORD, "email", "bot@example.com");
+	public void everyEmailNeedsCaptcha() throws Exception {
+		signUp("captcha-user", PASSWORD, "captcha@example.com");
+		cognito.emailedCode("captcha-user");
+		Map<String, Map<String, String>> emailing = Map.of("/auth/signup",
+				Map.of("username", "bot-user", "password", PASSWORD, "email", "bot@example.com"), "/auth/signup/resend",
+				Map.of("username", "captcha-user"), "/auth/password/forgot", Map.of("username", "captcha@example.com"));
+		for (Map.Entry<String, Map<String, String>> email : emailing.entrySet()) {
+			String path = email.getKey();
 
-		// No solution
-		MockHttpResponse none = post("/auth/signup", details);
-		assertEquals(HttpStatus.BAD_REQUEST, none.getStatus());
-		assertEquals(PasswordEndpoints.CAPTCHA_FAILED, json(none).path("error").asString());
+			// No token, then one made up
+			assertRefused(path, post(path, email.getValue()));
+			assertRefused(path, post(path, with(email.getValue(), "made-up")));
 
-		// Made up solution
-		Map<String, String> madeUp = new HashMap<>(details);
-		madeUp.put("captcha", Base64.getEncoder().encodeToString(
-				"{\"algorithm\":\"SHA-256\",\"challenge\":\"x\",\"number\":1,\"salt\":\"s\",\"signature\":\"y\"}"
-						.getBytes(StandardCharsets.UTF_8)));
-		assertEquals(HttpStatus.BAD_REQUEST, post("/auth/signup", madeUp).getStatus());
+			// Accepted once
+			String token = captcha();
+			assertEquals(HttpStatus.ACCEPTED, post(path, with(email.getValue(), token)).getStatus(), path);
+			assertRefused(path, post(path, with(email.getValue(), token)));
+		}
+	}
 
-		// Solution used once only
-		String solution = captcha();
-		Map<String, String> solved = new HashMap<>(details);
-		solved.put("captcha", solution);
-		assertEquals(HttpStatus.ACCEPTED, post("/auth/signup", solved).getStatus());
-		Map<String, String> reused = new HashMap<>(details);
-		reused.put("username", "bot-user-two");
-		reused.put("email", "bot2@example.com");
-		reused.put("captcha", solution);
-		MockHttpResponse replay = post("/auth/signup", reused);
-		assertEquals(HttpStatus.BAD_REQUEST, replay.getStatus());
-		assertEquals(PasswordEndpoints.CAPTCHA_FAILED, json(replay).path("error").asString());
+	private static void assertRefused(String path, MockHttpResponse response) throws Exception {
+		assertEquals(HttpStatus.BAD_REQUEST, response.getStatus(), path);
+		assertEquals(PasswordEndpoints.CAPTCHA_FAILED, json(response).path("error").asString(), path);
+	}
+
+	private static Map<String, String> with(Map<String, String> body, String token) {
+		Map<String, String> sent = new HashMap<>(body);
+		sent.put("captcha", token);
+		return sent;
 	}
 
 	@UsesAwsEmulatorTest
-	public void captchaChallenge() throws Exception {
+	public void captchaForThePage() throws Exception {
 		MockHttpResponse response = server.send(MockHttpServer.mockRequest("/auth/captcha"));
 		assertEquals(HttpStatus.OK, response.getStatus());
 		assertEquals("no-store", response.getHeader("Cache-Control").getValue());
-		JsonNode challenge = json(response);
-		assertEquals("SHA-256", challenge.path("algorithm").asString());
-		assertEquals(64, challenge.path("challenge").asString().length());
-		assertTrue(challenge.path("salt").asString().contains("?expires="));
-		assertEquals(64, challenge.path("signature").asString().length());
+		String body = response.getEntity(StandardCharsets.UTF_8);
+		assertEquals(mapper.readTree("{\"siteKey\":\"" + RecaptchaExtension.SITE_KEY + "\",\"script\":\""
+				+ recaptcha.getScript() + "\"}"), mapper.readTree(body), "Never the secret key");
 	}
 
 	/*
@@ -294,7 +302,7 @@ public class PasswordAccountTest {
 
 		// Forgot, by email
 		assertEquals(HttpStatus.ACCEPTED,
-				post("/auth/password/forgot", Map.of("username", "reset@example.com")).getStatus());
+				post("/auth/password/forgot", Map.of("username", "reset@example.com", "captcha", captcha())).getStatus());
 		String code = cognito.emailedCode("reset-user");
 
 		// Wrong code
@@ -318,8 +326,8 @@ public class PasswordAccountTest {
 	@UsesAwsEmulatorTest
 	public void forgotUnknownUserSameAnswer() throws Exception {
 		assertEquals(HttpStatus.ACCEPTED,
-				post("/auth/password/forgot", Map.of("username", "nobody@example.com")).getStatus());
-		assertEquals(HttpStatus.ACCEPTED, post("/auth/password/forgot", Map.of()).getStatus());
+				post("/auth/password/forgot", Map.of("username", "nobody@example.com", "captcha", captcha())).getStatus());
+		assertEquals(HttpStatus.ACCEPTED, post("/auth/password/forgot", Map.of("captcha", captcha())).getStatus());
 		MockHttpResponse reset = post("/auth/password/reset",
 				Map.of("username", "nobody@example.com", "code", "123456", "password", NEW_PASSWORD));
 		assertEquals(HttpStatus.BAD_REQUEST, reset.getStatus());
@@ -386,9 +394,7 @@ public class PasswordAccountTest {
 	}
 
 	private static String captcha() {
-		MockHttpResponse response = server.send(MockHttpServer.mockRequest("/auth/captcha"));
-		assertEquals(HttpStatus.OK, response.getStatus(), "Should obtain challenge");
-		return AltchaSolver.solve(response.getEntity(StandardCharsets.UTF_8));
+		return recaptcha.token();
 	}
 
 	private static MockHttpResponse signUp(String username, String password, String email) throws Exception {

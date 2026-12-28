@@ -2,10 +2,14 @@ package net.officefloor.authentication.password;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 
 import net.officefloor.cloud.cloudformation.ComponentSettings;
+import net.officefloor.cloud.cloudformation.AwsDeployment;
+import net.officefloor.cloud.cloudformation.CloudFormationTemplate;
+import net.officefloor.cloud.cloudformation.ContentSecurityPolicy;
 import net.officefloor.cloud.cognito.CognitoUserPoolSettings;
 import net.officefloor.cloud.cognito.SignInEndpoints;
 import net.officefloor.cloud.cognito.SignInPlugIn;
@@ -147,7 +151,7 @@ public class PasswordSignIn implements SignInPlugIn {
 		endpoints.endpoint("POST", "/mfa/confirm", type, "mfaConfirm");
 		endpoints.endpoint("POST", "/mfa/disable", type, "mfaDisable");
 
-		// Signing up, after a check that it is a person
+		// Signing up, each email sent only after a check that it is a person
 		endpoints.endpoint("POST", "/signup", type, "signUp");
 		endpoints.endpoint("POST", "/signup/confirm", type, "signUpConfirm");
 		endpoints.endpoint("POST", "/signup/resend", type, "signUpResend");
@@ -161,6 +165,9 @@ public class PasswordSignIn implements SignInPlugIn {
 		// An administrator inviting a person
 		endpoints.endpoint("POST", "/users", type, "inviteUser");
 
+		// Sending an email to someone not signed in needs reCAPTCHA
+		AwsDeployment.getCurrent().ifPresent((deployment) -> describeRecaptcha(deployment.getTemplate()));
+
 		// Slow password guessing and email floods from one address
 		endpoints.rateLimit("SignIn", SIGN_IN_RATE_LIMIT, "POST",
 				List.of("/login", "/login/mfa", "/login/password"));
@@ -170,6 +177,27 @@ public class PasswordSignIn implements SignInPlugIn {
 
 		// Where a seed user signs in, for a tool running the application locally
 		endpoints.seedSignIn("/login");
+	}
+
+	/**
+	 * Describes what reCAPTCHA needs: its keys, what the page may load, and what
+	 * stands in for it locally.
+	 */
+	private static void describeRecaptcha(CloudFormationTemplate template) {
+		template.requireSecret(Recaptcha.SITE_KEY, CloudFormationTemplate.SecretSource.PROVIDED,
+				PasswordInstaller.SITE_KEY_DESCRIPTION, CloudFormationTemplate.LocalSecret.TEXT);
+		template.requireSecret(Recaptcha.SECRET_KEY, CloudFormationTemplate.SecretSource.PROVIDED,
+				PasswordInstaller.SECRET_KEY_DESCRIPTION, CloudFormationTemplate.LocalSecret.TEXT);
+
+		// As Google lists them
+		ContentSecurityPolicy policy = ContentSecurityPolicy.of(template);
+		policy.allow("script-src", "https://www.google.com/recaptcha/");
+		policy.allow("script-src", "https://www.gstatic.com/recaptcha/");
+		policy.allow("frame-src", "https://www.google.com/recaptcha/");
+		policy.allow("frame-src", "https://recaptcha.google.com/recaptcha/");
+		policy.allow("connect-src", "https://www.google.com/recaptcha/");
+
+		template.localStandIn(RecaptchaLocal.TYPE, RecaptchaLocal.TYPE, Map.of());
 	}
 
 }
