@@ -6,6 +6,7 @@
 
 	<name>OfficeAuthentication Apple</name>
 	<description>Signs people in with their Apple Account, as a plug in of officecloud_cognito. Needs a paid Apple Developer account.</description>
+	<url>https://authentication.officefloor.net/apple/</url>
 
 	<parent>
 		<groupId>net.officefloor.authentication</groupId>

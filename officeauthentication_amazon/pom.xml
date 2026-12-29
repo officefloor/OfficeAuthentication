@@ -6,6 +6,7 @@
 
 	<name>OfficeAuthentication Amazon</name>
 	<description>Signs people in with their Amazon account, as a plug in of officecloud_cognito.</description>
+	<url>https://authentication.officefloor.net/amazon/</url>
 
 	<parent>
 		<groupId>net.officefloor.authentication</groupId>

@@ -6,6 +6,7 @@
 
 	<name>OfficeAuthentication LinkedIn</name>
 	<description>Signs people in with their LinkedIn account, as a plug in of officecloud_cognito. Cognito charges for each person beyond 50 a month.</description>
+	<url>https://authentication.officefloor.net/linkedin/</url>
 
 	<parent>
 		<groupId>net.officefloor.authentication</groupId>

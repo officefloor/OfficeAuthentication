@@ -6,6 +6,7 @@
 
 	<name>OfficeAuthentication Facebook</name>
 	<description>Signs people in with their Facebook account, as a plug in of officecloud_cognito.</description>
+	<url>https://authentication.officefloor.net/facebook/</url>
 
 	<parent>
 		<groupId>net.officefloor.authentication</groupId>

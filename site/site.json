@@ -1,0 +1,20 @@
+{
+	"name": "OfficeAuthentication",
+	"address": "https://authentication.officefloor.net",
+	"repository": "https://github.com/officefloor/OfficeAuthentication",
+	"title": "Ways of signing in to your application",
+	"description": "Each way of signing in is a plug in: add it, and people sign in with a password, Google, Facebook and others, on your laptop and on AWS.",
+	"sections": [
+		{ "title": "Start here", "pages": [
+			{ "path": "adding-sign-in", "source": "site/adding-sign-in.md", "summary": "How signing in fits together, and choosing the ways your people use" }
+		] },
+		{ "title": "Ways of signing in", "pages": [
+			{ "component": "officeauthentication_password" },
+			{ "component": "officeauthentication_google" },
+			{ "component": "officeauthentication_facebook" },
+			{ "component": "officeauthentication_apple" },
+			{ "component": "officeauthentication_amazon" },
+			{ "component": "officeauthentication_linkedin" }
+		] }
+	]
+}
