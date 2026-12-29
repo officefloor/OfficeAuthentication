@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Sign in with LinkedIn: OfficeAuthentication</title>
+	<meta name="description" content="Signs people in with their LinkedIn account, through the user pool of cognito. LinkedIn gives the application their email, full name, and first and last name, but no phone number. Cognito charges for each person beyond 50 a month.">
+	<link rel="canonical" href="https://authentication.officefloor.net/linkedin/">
+	<link rel="icon" href="/logo.svg" type="image/svg+xml">
+	<link rel="stylesheet" href="/docs.css">
+</head>
+<body>
+<header>
+	<div class="inner">
+		<a class="home" href="/"><img src="/logo.svg" alt="">OfficeAuthentication</a>
+		<nav aria-label="Sites">
+			<a href="https://build.officefloor.net">OfficeBuild</a>
+			<a href="https://cloud.officefloor.net">OfficeCloud</a>
+			<a href="https://framework.officefloor.net">OfficeFloor</a>
+			<a href="https://officefloor.net/how-it-works/">How it works</a>
+			<a href="https://github.com/officefloor/OfficeAuthentication">Source</a>
+		</nav>
+	</div>
+</header>
+<p class="notice"><span class="inner">The first release, 1.0.0, is on its way. Until it is on Maven Central, build it from its <a href="https://github.com/officefloor/OfficeAuthentication">source</a>.</span></p>
+<div class="inner page">
+<nav class="pages" aria-label="Pages">
+<h2>Start here</h2>
+<ul>
+<li><a href="/adding-sign-in/">Adding sign in</a></li>
+</ul>
+<h2>Ways of signing in</h2>
+<ul>
+<li><a href="/password/">Sign in with a password</a></li>
+<li><a href="/google/">Sign in with Google</a></li>
+<li><a href="/facebook/">Sign in with Facebook</a></li>
+<li><a href="/apple/">Sign in with Apple</a></li>
+<li><a href="/amazon/">Sign in with Amazon</a></li>
+<li><a href="/linkedin/" aria-current="page">Sign in with LinkedIn</a></li>
+</ul>
+</nav>
+<main>
+<h1 id="sign-in-with-linkedin">Sign in with LinkedIn</h1>
+<blockquote>
+<p><strong>When to use it.</strong> The business&#39;s people sign in for work, such as other businesses ordering from it, and have a LinkedIn account. Cognito charges for each person signing in with it beyond 50 a month, so the person approves the cost first.</p>
+<p>This is the guide an AI reads of <code>linkedin</code> through OfficeBuild&#39;s MCP server, so it speaks to the AI. The person is whoever the application is for.</p>
+</blockquote>
+<p>Signs people in with their LinkedIn account, as a way of signing in of <code>cognito</code>, the base of signing in.
+Cognito treats LinkedIn as an OpenID Connect provider, whose people are free only up to 50 monthly active users. Each person beyond that costs money each month. Tell the person this before adding it, and add it only once they approve the cost.</p>
+<h2 id="adding-it">Adding it</h2>
+<p>Add it with <code>add_component</code>, naming <code>linkedin</code>. That adds <code>cognito</code> first, if the application has no sign in yet, and its dependency to <code>app/pom.xml</code>. Being on the class path is all the back end needs: it adds LinkedIn to the user pool and serves <code>GET /api/auth/login/linkedin</code>.</p>
+<p>Then give each need <code>describe_component</code> lists as missing, with <code>provide</code>:</p>
+<ul>
+<li><code>domain</code>, the start of the user pool&#39;s own sign in address, shared by every provider. Choose it from the application&#39;s name, such as <code>my-shop</code>, in lower case letters, digits and hyphens, never containing aws, amazon or cognito.</li>
+<li>Each secret LinkedIn issues. The person types each into the page when asked, never to you.</li>
+</ul>
+<p>Sign in is in <code>Application.java</code> as <code>cognito</code>&#39;s guide says, with nothing of LinkedIn&#39;s:</p>
+<pre><code class="language-java">// Signs people in, with a session held on the server
+CognitoHttpSecurity.addCognitoSecurity(&quot;SIGN_IN&quot;, context.getHttpSecurityArchitect(), office, (signIn) -&gt; {
+});
+</code></pre>
+<p>The settings are kept in <code>app/src/main/resources/officecloud/cognito.properties</code>, as <code>cognito</code> reads them, such as:</p>
+<pre><code class="language-properties">domain=my-shop
+callback.url=/api/auth/callback
+</code></pre>
+<p>Never give them in Java, and never put a secret in code or a file. OfficeCloud keeps each secret in the person&#39;s AWS account.</p>
+<h2 id="setting-it-up-with-linkedin">Setting it up with LinkedIn</h2>
+<p>The person does each step themselves in the web window, signed in to their own account, and agrees to LinkedIn&#39;s terms themselves. Guide them through it.</p>
+<ol>
+<li>In LinkedIn&#39;s developer portal, the person makes an app, naming the business&#39;s LinkedIn page, which they make first if they have none, and the address of the privacy policy page, <code>&lt;application-address&gt;/privacy</code>.</li>
+<li>Under Products, they add Sign In with LinkedIn using OpenID Connect.</li>
+<li>Under Auth, they give the <code>redirect-address</code> from <code>component_values</code> under Authorized redirect URLs for your app.</li>
+<li>They type the Client ID and Primary Client Secret into the page when asked for <code>client-id</code> and <code>client-secret</code>, never to you.</li>
+</ol>
+<h2 id="signing-in-through-a-provider">Signing in through a provider</h2>
+<p>The back end serves all of it. The front end only places and styles what it serves.</p>
+<ul>
+<li><strong>Start signing in</strong> by sending the whole page to <code>GET /api/auth/login/&lt;id&gt;</code>, such as a link or <code>window.location.assign</code>, never <code>fetch</code>, as the browser goes to the provider and back. Add <code>?return=&lt;path&gt;</code> to come back to a path of the application, such as the page the person was on. Only paths on this site are used.</li>
+<li><strong>Once back,</strong> the page is at the return path, or <code>/</code>. It is signed in when <code>GET /api/auth/me</code> answers <code>200</code>. When signing in failed or was cancelled, <code>signin=failed</code> is added to the address: say plainly that signing in did not work, and offer to try again.</li>
+<li><strong>The button</strong> says Sign in with the provider, as the provider&#39;s own rules for its button ask, beside any other way of signing in.</li>
+<li><strong>What it gives of the person,</strong> their email and name, is in <code>GET /api/auth/me</code> and <code>CognitoClaims</code>, as <code>cognito</code>&#39;s guide says. It gives no phone number, so ask for one only when the application needs it.</li>
+<li><strong>A privacy policy page is needed,</strong> as every provider asks for its address before people outside the business can sign in. Add a page at <code>/privacy</code>, linked from the footer, saying what the application keeps about a person and why. Ask the person what to say, and never make up what the business does.</li>
+<li><strong>Locally,</strong> pressing the button shows a page standing in for the provider, with a drop down of the seed users to sign in as, each with their roles, so no account with the provider is needed to try it.</li>
+</ul>
+
+<p class="as">This page as <a href="/linkedin.md">Markdown</a>, for an AI.</p>
+</main>
+</div>
+<footer><div class="inner">OfficeAuthentication is open source, under the <a href="https://github.com/officefloor/OfficeAuthentication/blob/main/LICENSE.txt">Apache 2.0 licence</a>. For an AI: <a href="/llms.txt">llms.txt</a> and <a href="/AGENTS.md">AGENTS.md</a>.</div></footer>
+</body>
+</html>

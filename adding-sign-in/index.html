@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Adding sign in: OfficeAuthentication</title>
+	<meta name="description" content="How signing in fits together, and choosing the ways your people use">
+	<link rel="canonical" href="https://authentication.officefloor.net/adding-sign-in/">
+	<link rel="icon" href="/logo.svg" type="image/svg+xml">
+	<link rel="stylesheet" href="/docs.css">
+</head>
+<body>
+<header>
+	<div class="inner">
+		<a class="home" href="/"><img src="/logo.svg" alt="">OfficeAuthentication</a>
+		<nav aria-label="Sites">
+			<a href="https://build.officefloor.net">OfficeBuild</a>
+			<a href="https://cloud.officefloor.net">OfficeCloud</a>
+			<a href="https://framework.officefloor.net">OfficeFloor</a>
+			<a href="https://officefloor.net/how-it-works/">How it works</a>
+			<a href="https://github.com/officefloor/OfficeAuthentication">Source</a>
+		</nav>
+	</div>
+</header>
+<p class="notice"><span class="inner">The first release, 1.0.0, is on its way. Until it is on Maven Central, build it from its <a href="https://github.com/officefloor/OfficeAuthentication">source</a>.</span></p>
+<div class="inner page">
+<nav class="pages" aria-label="Pages">
+<h2>Start here</h2>
+<ul>
+<li><a href="/adding-sign-in/" aria-current="page">Adding sign in</a></li>
+</ul>
+<h2>Ways of signing in</h2>
+<ul>
+<li><a href="/password/">Sign in with a password</a></li>
+<li><a href="/google/">Sign in with Google</a></li>
+<li><a href="/facebook/">Sign in with Facebook</a></li>
+<li><a href="/apple/">Sign in with Apple</a></li>
+<li><a href="/amazon/">Sign in with Amazon</a></li>
+<li><a href="/linkedin/">Sign in with LinkedIn</a></li>
+</ul>
+</nav>
+<main>
+<h1 id="adding-sign-in">Adding sign in</h1>
+<p>Signing in is made of two parts:</p>
+<ul>
+<li><strong>The base,</strong> OfficeCloud&#39;s <a href="https://cloud.officefloor.net/cognito/"><code>cognito</code></a>: the user pool, the session and its cookie, signing out, and roles. It knows no way of signing in by itself.</li>
+<li><strong>A plug in for each way of signing in,</strong> from OfficeAuthentication. Being on the application&#39;s class path is all it needs.</li>
+</ul>
+<p>So the rest of the application is the same whichever ways its people use, and a way can be added or taken away later.</p>
+<h2 id="choosing-the-ways">Choosing the ways</h2>
+<div class="wide" tabindex="0"><table><thead><tr><th>Way</th><th>Choose it when</th><th>Cost</th></tr>
+</thead><tbody><tr><td><a href="/password/">Password</a></td><td>People may have no account elsewhere, or the business invites them</td><td>In Cognito&#39;s free 10,000 monthly active users</td></tr>
+<tr><td><a href="/google/">Google</a></td><td>Most people have a Google account</td><td>In the free 10,000</td></tr>
+<tr><td><a href="/facebook/">Facebook</a></td><td>Customers find the business through Facebook</td><td>In the free 10,000</td></tr>
+<tr><td><a href="/apple/">Apple</a></td><td>Customers mostly use Apple devices</td><td>In the free 10,000, and needs a paid Apple Developer account</td></tr>
+<tr><td><a href="/amazon/">Amazon</a></td><td>Customers already buy through Amazon</td><td>In the free 10,000</td></tr>
+<tr><td><a href="/linkedin/">LinkedIn</a></td><td>People sign in for their work</td><td>Only 50 free a month, then charged for each person</td></tr>
+</tbody></table></div>
+<p>Today each way makes an account of its own, so one person signing in by two ways is two users.</p>
+<h2 id="adding-one">Adding one</h2>
+<p>Start from an application <a href="https://build.officefloor.net/make-an-application/">made with OfficeBuild</a>, then add the plug in, such as the password:</p>
+<pre><code class="language-bash">mvn -pl app officebuild:add -Dofficebuild.name=cognito
+mvn -pl app officebuild:add -Dofficebuild.name=password
+mvn -pl app officebuild:install -Dofficebuild.name=password
+</code></pre>
+<p><code>install</code> keeps the settings the plug in needs, and answers with what is still missing. Then add sign in to <code>Application.java</code>, as <a href="https://cloud.officefloor.net/cognito/"><code>cognito</code>&#39;s page</a> shows, and follow the plug in&#39;s own page. An AI does the same with the MCP server&#39;s <code>add_component</code> and <code>provide</code>.</p>
+<h2 id="trying-it-on-your-computer">Trying it on your computer</h2>
+<p>Nothing is needed from a provider to try it. Run the application, and signing in with Google, Facebook or another provider shows a page listing your seed users to sign in as. A password is checked by Cognito in AWS Emulator.</p>
+<h2 id="going-live">Going live</h2>
+<p>Each provider gives its own identifier and secret, made in its console, as each plug in&#39;s page says. You give them <a href="https://build.officefloor.net/deploy-to-aws/">as you deploy</a>, and they are kept in your AWS account, never in a file.</p>
+<h2 id="writing-your-own">Writing your own</h2>
+<p>A plug in made by others has a repository of its own, built on <code>officeauthentication_provider</code>, the base for providers, and proven with <code>officeauthentication_test</code>, the same checks every plug in here passes.</p>
+
+<p class="as">This page as <a href="/adding-sign-in.md">Markdown</a>, for an AI.</p>
+</main>
+</div>
+<footer><div class="inner">OfficeAuthentication is open source, under the <a href="https://github.com/officefloor/OfficeAuthentication/blob/main/LICENSE.txt">Apache 2.0 licence</a>. For an AI: <a href="/llms.txt">llms.txt</a> and <a href="/AGENTS.md">AGENTS.md</a>.</div></footer>
+</body>
+</html>

@@ -1,0 +1,27 @@
+# OfficeAuthentication
+
+> Each way of signing in is a plug in: add it, and people sign in with a password, Google, Facebook and others, on your laptop and on AWS.
+
+Not yet released: 1.0.0 is on its way to Maven Central. Until then, build it from https://github.com/officefloor/OfficeAuthentication.
+
+Read [AGENTS.md](https://authentication.officefloor.net/AGENTS.md) first. Everything here in one file: [llms-full.txt](https://authentication.officefloor.net/llms-full.txt).
+
+## Start here
+
+- [Adding sign in](https://authentication.officefloor.net/adding-sign-in.md): How signing in fits together, and choosing the ways your people use
+
+## Ways of signing in
+
+- [Sign in with a password](https://authentication.officefloor.net/password.md): Signs people in with a user name and password, kept by the user pool of cognito, with authenticator apps, invitations and resetting a forgotten password by email. Google's reCAPTCHA guards each email sent to someone not signed in, so the person needs a Google account.
+- [Sign in with Google](https://authentication.officefloor.net/google.md): Signs people in with their Google account, through the user pool of cognito. Google gives the application their email, full name, and first and last name, but no phone number.
+- [Sign in with Facebook](https://authentication.officefloor.net/facebook.md): Signs people in with their Facebook account, through the user pool of cognito. Facebook gives the application their email, full name, and first and last name, but no phone number.
+- [Sign in with Apple](https://authentication.officefloor.net/apple.md): Signs people in with their Apple Account, through the user pool of cognito. Apple gives the application their email, full name, and first and last name, but no phone number. Needs a paid Apple Developer account.
+- [Sign in with Amazon](https://authentication.officefloor.net/amazon.md): Signs people in with their Amazon account, through the user pool of cognito. Amazon gives the application their email and full name, but no phone number.
+- [Sign in with LinkedIn](https://authentication.officefloor.net/linkedin.md): Signs people in with their LinkedIn account, through the user pool of cognito. LinkedIn gives the application their email, full name, and first and last name, but no phone number. Cognito charges for each person beyond 50 a month.
+
+## Related sites
+
+- [OfficeBuild](https://build.officefloor.net/llms.txt): Make, run, test and deploy an application, by hand or by an AI. Start here
+- [OfficeCloud](https://cloud.officefloor.net/llms.txt): The components: database, key value store, files, email, sign in and hosting
+- [OfficeFloor](https://framework.officefloor.net/llms.txt): The Java framework the back end is written in
+- [How it works](https://officefloor.net/how-it-works/): How all of it hangs together

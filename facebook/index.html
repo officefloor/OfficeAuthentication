@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Sign in with Facebook: OfficeAuthentication</title>
+	<meta name="description" content="Signs people in with their Facebook account, through the user pool of cognito. Facebook gives the application their email, full name, and first and last name, but no phone number.">
+	<link rel="canonical" href="https://authentication.officefloor.net/facebook/">
+	<link rel="icon" href="/logo.svg" type="image/svg+xml">
+	<link rel="stylesheet" href="/docs.css">
+</head>
+<body>
+<header>
+	<div class="inner">
+		<a class="home" href="/"><img src="/logo.svg" alt="">OfficeAuthentication</a>
+		<nav aria-label="Sites">
+			<a href="https://build.officefloor.net">OfficeBuild</a>
+			<a href="https://cloud.officefloor.net">OfficeCloud</a>
+			<a href="https://framework.officefloor.net">OfficeFloor</a>
+			<a href="https://officefloor.net/how-it-works/">How it works</a>
+			<a href="https://github.com/officefloor/OfficeAuthentication">Source</a>
+		</nav>
+	</div>
+</header>
+<p class="notice"><span class="inner">The first release, 1.0.0, is on its way. Until it is on Maven Central, build it from its <a href="https://github.com/officefloor/OfficeAuthentication">source</a>.</span></p>
+<div class="inner page">
+<nav class="pages" aria-label="Pages">
+<h2>Start here</h2>
+<ul>
+<li><a href="/adding-sign-in/">Adding sign in</a></li>
+</ul>
+<h2>Ways of signing in</h2>
+<ul>
+<li><a href="/password/">Sign in with a password</a></li>
+<li><a href="/google/">Sign in with Google</a></li>
+<li><a href="/facebook/" aria-current="page">Sign in with Facebook</a></li>
+<li><a href="/apple/">Sign in with Apple</a></li>
+<li><a href="/amazon/">Sign in with Amazon</a></li>
+<li><a href="/linkedin/">Sign in with LinkedIn</a></li>
+</ul>
+</nav>
+<main>
+<h1 id="sign-in-with-facebook">Sign in with Facebook</h1>
+<blockquote>
+<p><strong>When to use it.</strong> The business&#39;s customers use Facebook, and would sooner not make a password. Its people count in Cognito&#39;s free 10,000 a month.</p>
+<p>This is the guide an AI reads of <code>facebook</code> through OfficeBuild&#39;s MCP server, so it speaks to the AI. The person is whoever the application is for.</p>
+</blockquote>
+<p>Signs people in with their Facebook account, as a way of signing in of <code>cognito</code>, the base of signing in.
+Its people count in Cognito&#39;s free 10,000 monthly active users, so it costs nothing more for a small business.</p>
+<h2 id="adding-it">Adding it</h2>
+<p>Add it with <code>add_component</code>, naming <code>facebook</code>. That adds <code>cognito</code> first, if the application has no sign in yet, and its dependency to <code>app/pom.xml</code>. Being on the class path is all the back end needs: it adds Facebook to the user pool and serves <code>GET /api/auth/login/facebook</code>.</p>
+<p>Then give each need <code>describe_component</code> lists as missing, with <code>provide</code>:</p>
+<ul>
+<li><code>domain</code>, the start of the user pool&#39;s own sign in address, shared by every provider. Choose it from the application&#39;s name, such as <code>my-shop</code>, in lower case letters, digits and hyphens, never containing aws, amazon or cognito.</li>
+<li>Each secret Facebook issues. The person types each into the page when asked, never to you.</li>
+</ul>
+<p>Sign in is in <code>Application.java</code> as <code>cognito</code>&#39;s guide says, with nothing of Facebook&#39;s:</p>
+<pre><code class="language-java">// Signs people in, with a session held on the server
+CognitoHttpSecurity.addCognitoSecurity(&quot;SIGN_IN&quot;, context.getHttpSecurityArchitect(), office, (signIn) -&gt; {
+});
+</code></pre>
+<p>The settings are kept in <code>app/src/main/resources/officecloud/cognito.properties</code>, as <code>cognito</code> reads them, such as:</p>
+<pre><code class="language-properties">domain=my-shop
+callback.url=/api/auth/callback
+</code></pre>
+<p>Never give them in Java, and never put a secret in code or a file. OfficeCloud keeps each secret in the person&#39;s AWS account.</p>
+<h2 id="setting-it-up-with-facebook">Setting it up with Facebook</h2>
+<p>The person does each step themselves in the web window, signed in to their own account, and agrees to Facebook&#39;s terms themselves. Guide them through it.</p>
+<ol>
+<li>In Meta for Developers, the person makes an app, choosing to authenticate people with Facebook Login, and a business portfolio if asked. Under Use cases, Customize, they add the <code>email</code> permission.</li>
+<li>Under Facebook Login, Settings, which may be under Use cases, Customize, they give the <code>redirect-address</code> from <code>component_values</code> as a Valid OAuth Redirect URI.</li>
+<li>Under App settings, Basic, they give the <code>user-pool-domain</code> from <code>component_values</code> under App Domains, and add the Website platform with <code>https://</code> and the same domain as its Site URL. Without these, signing in shows &quot;Can&#39;t load URL&quot;, as the domain isn&#39;t included in the app&#39;s domains.</li>
+<li>There too, they give the address of the privacy policy page, <code>&lt;application-address&gt;/privacy</code>, and of the page saying how a person has their data deleted, <code>&lt;application-address&gt;/data-deletion</code>, as Facebook asks for both.</li>
+<li>They type the App ID and App secret into the page when asked for <code>client-id</code> and <code>client-secret</code>, never to you.</li>
+<li>They switch the app to Live, so people outside the business may sign in. Until then only those given a role in the app may. Facebook may ask to verify the business, and for Advanced Access to <code>email</code>, first.</li>
+</ol>
+<h2 id="signing-in-through-a-provider">Signing in through a provider</h2>
+<p>The back end serves all of it. The front end only places and styles what it serves.</p>
+<ul>
+<li><strong>Start signing in</strong> by sending the whole page to <code>GET /api/auth/login/&lt;id&gt;</code>, such as a link or <code>window.location.assign</code>, never <code>fetch</code>, as the browser goes to the provider and back. Add <code>?return=&lt;path&gt;</code> to come back to a path of the application, such as the page the person was on. Only paths on this site are used.</li>
+<li><strong>Once back,</strong> the page is at the return path, or <code>/</code>. It is signed in when <code>GET /api/auth/me</code> answers <code>200</code>. When signing in failed or was cancelled, <code>signin=failed</code> is added to the address: say plainly that signing in did not work, and offer to try again.</li>
+<li><strong>The button</strong> says Sign in with the provider, as the provider&#39;s own rules for its button ask, beside any other way of signing in.</li>
+<li><strong>What it gives of the person,</strong> their email and name, is in <code>GET /api/auth/me</code> and <code>CognitoClaims</code>, as <code>cognito</code>&#39;s guide says. It gives no phone number, so ask for one only when the application needs it.</li>
+<li><strong>A privacy policy page is needed,</strong> as every provider asks for its address before people outside the business can sign in. Add a page at <code>/privacy</code>, linked from the footer, saying what the application keeps about a person and why. Ask the person what to say, and never make up what the business does.</li>
+<li><strong>Locally,</strong> pressing the button shows a page standing in for the provider, with a drop down of the seed users to sign in as, each with their roles, so no account with the provider is needed to try it.</li>
+</ul>
+<h2 id="a-page-for-deleting-a-person-s-data">A page for deleting a person&#39;s data</h2>
+<p>Facebook asks every app for the address of a page saying how a person has their data deleted. Add a page at <code>/data-deletion</code>, linked from the privacy policy page, saying how to ask the business to delete what the application keeps about them, such as by email. Ask the person what to say.</p>
+
+<p class="as">This page as <a href="/facebook.md">Markdown</a>, for an AI.</p>
+</main>
+</div>
+<footer><div class="inner">OfficeAuthentication is open source, under the <a href="https://github.com/officefloor/OfficeAuthentication/blob/main/LICENSE.txt">Apache 2.0 licence</a>. For an AI: <a href="/llms.txt">llms.txt</a> and <a href="/AGENTS.md">AGENTS.md</a>.</div></footer>
+</body>
+</html>

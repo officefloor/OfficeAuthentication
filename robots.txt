@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://authentication.officefloor.net/sitemap.xml

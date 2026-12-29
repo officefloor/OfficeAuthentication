@@ -1,0 +1,599 @@
+# OfficeAuthentication 1.0.0: everything
+
+## Using OfficeAuthentication
+
+OfficeAuthentication holds each way of signing in to an application made with [OfficeCloud](https://cloud.officefloor.net/AGENTS.md) and [OfficeBuild](https://build.officefloor.net/AGENTS.md).
+
+* Read https://cloud.officefloor.net/cognito.md first. It is the base of signing in: sessions, roles, signing out, and what is known of a person signed in.
+* Then read the page of each way the application needs: `https://authentication.officefloor.net/<name>.md`, for `password`, `google`, `facebook`, `apple`, `amazon` and `linkedin`.
+* Ask which ways people should have. Never add one nobody asked for. LinkedIn is charged for each person beyond 50 a month, so have the cost approved first.
+* With OfficeBuild's MCP server, add one with `add_component`, then give each need it lists with `provide`.
+* A secret, such as Google's client secret, is the person's to give as they deploy. Never ask for it, and never write one in code or a file.
+* A password's sign up and forgotten password need reCAPTCHA, as each sends an email to someone not signed in. The `password` page shows how the front end gives it.
+* Once a person is signed in, use what is known of them, such as their name and email, rather than asking again.
+
+---
+
+<!-- https://authentication.officefloor.net/adding-sign-in/ -->
+
+# Adding sign in
+
+Signing in is made of two parts:
+
+* **The base,** OfficeCloud's [`cognito`](https://cloud.officefloor.net/cognito/): the user pool, the session and its cookie, signing out, and roles. It knows no way of signing in by itself.
+* **A plug in for each way of signing in,** from OfficeAuthentication. Being on the application's class path is all it needs.
+
+So the rest of the application is the same whichever ways its people use, and a way can be added or taken away later.
+
+## Choosing the ways
+
+| Way | Choose it when | Cost |
+| --- | --- | --- |
+| [Password](/password/) | People may have no account elsewhere, or the business invites them | In Cognito's free 10,000 monthly active users |
+| [Google](/google/) | Most people have a Google account | In the free 10,000 |
+| [Facebook](/facebook/) | Customers find the business through Facebook | In the free 10,000 |
+| [Apple](/apple/) | Customers mostly use Apple devices | In the free 10,000, and needs a paid Apple Developer account |
+| [Amazon](/amazon/) | Customers already buy through Amazon | In the free 10,000 |
+| [LinkedIn](/linkedin/) | People sign in for their work | Only 50 free a month, then charged for each person |
+
+Today each way makes an account of its own, so one person signing in by two ways is two users.
+
+## Adding one
+
+Start from an application [made with OfficeBuild](https://build.officefloor.net/make-an-application/), then add the plug in, such as the password:
+
+```bash
+mvn -pl app officebuild:add -Dofficebuild.name=cognito
+mvn -pl app officebuild:add -Dofficebuild.name=password
+mvn -pl app officebuild:install -Dofficebuild.name=password
+```
+
+`install` keeps the settings the plug in needs, and answers with what is still missing. Then add sign in to `Application.java`, as [`cognito`'s page](https://cloud.officefloor.net/cognito/) shows, and follow the plug in's own page. An AI does the same with the MCP server's `add_component` and `provide`.
+
+## Trying it on your computer
+
+Nothing is needed from a provider to try it. Run the application, and signing in with Google, Facebook or another provider shows a page listing your seed users to sign in as. A password is checked by Cognito in AWS Emulator.
+
+## Going live
+
+Each provider gives its own identifier and secret, made in its console, as each plug in's page says. You give them [as you deploy](https://build.officefloor.net/deploy-to-aws/), and they are kept in your AWS account, never in a file.
+
+## Writing your own
+
+A plug in made by others has a repository of its own, built on `officeauthentication_provider`, the base for providers, and proven with `officeauthentication_test`, the same checks every plug in here passes.
+
+---
+
+<!-- https://authentication.officefloor.net/password/ -->
+
+# Sign in with a password
+
+> **When to use it.** People sign in with a user name and password, such as staff or customers without an account elsewhere. It costs nothing more: its people count in Cognito's free 10,000 a month, and reCAPTCHA is free for 10,000 checks a month.
+>
+> This is the guide an AI reads of `password` through OfficeBuild's MCP server, so it speaks to the AI. The person is whoever the application is for.
+
+Signs people in with a user name and password, as a way of signing in of `cognito`, the base of signing in.
+Cognito keeps each password, never the application. Each person may add an authenticator app, and resets a forgotten password through an emailed code.
+
+## Adding it
+
+Add `cognito` first, as its guide says, then this dependency to `app/pom.xml`, without a version, as the platform names it:
+
+```xml
+<dependency>
+	<groupId>net.officefloor.authentication</groupId>
+	<artifactId>officeauthentication_password</artifactId>
+</dependency>
+```
+
+Add it with `add_component`, naming `password`. That adds `cognito` first, if the application has no sign in yet. Being on the class path is all the back end needs. Sign in is in `Application.java` as `cognito`'s guide says, with nothing of the password's:
+
+```java
+// Signs people in, with a session held on the server
+CognitoHttpSecurity.addCognitoSecurity("SIGN_IN", context.getHttpSecurityArchitect(), office, (signIn) -> {
+});
+```
+
+Its settings are kept in `app/src/main/resources/officeauthentication/password.properties`, never in Java, such as the application's name shown in authenticator apps:
+
+```properties
+mfa.issuer=My Application
+```
+
+## Checking it is a person, with reCAPTCHA
+
+Every request that has an email sent to someone not signed in needs Google's reCAPTCHA: signing up, sending the sign up code again, and a forgotten password. So nobody can have the application send emails to addresses of their choosing. It can not be turned off. Each takes the token of the "I'm not a robot" checkbox as `captcha`, and refuses without it.
+
+Copy this into `web/src/Recaptcha.tsx`. It asks `GET /api/auth/captcha` which key and script to use, so never write either in the page:
+
+```tsx
+import { useEffect, useRef } from 'react';
+
+type Settings = { siteKey: string; script: string };
+
+type Grecaptcha = {
+  ready: (callback: () => void) => void;
+  render: (container: HTMLElement, options: Record<string, unknown>) => number;
+};
+
+declare global {
+  interface Window {
+    grecaptcha?: Grecaptcha;
+  }
+}
+
+let loading: Promise<{ grecaptcha: Grecaptcha; siteKey: string }> | undefined;
+
+/** Loads reCAPTCHA once for the page, trying again the next time should it fail. */
+function load() {
+  loading ??= (async () => {
+    const response = await fetch('/api/auth/captcha', { credentials: 'same-origin' });
+    if (!response.ok) {
+      throw new Error(`/api/auth/captcha answered ${response.status}`);
+    }
+    const { siteKey, script } = (await response.json()) as Settings;
+    await new Promise<void>((resolve, reject) => {
+      const element = document.createElement('script');
+      element.src = `${script}?render=explicit`;
+      element.async = true;
+      element.onload = () => resolve();
+      element.onerror = () => reject(new Error('reCAPTCHA did not load'));
+      document.head.append(element);
+    });
+    const grecaptcha = window.grecaptcha;
+    if (!grecaptcha) {
+      throw new Error('reCAPTCHA did not load');
+    }
+    await new Promise<void>((resolve) => grecaptcha.ready(resolve));
+    return { grecaptcha, siteKey };
+  })();
+  loading.catch(() => {
+    loading = undefined;
+  });
+  return loading;
+}
+
+/**
+ * Google's "I'm not a robot" checkbox. Gives the token to send as `captcha`, or
+ * null while there is none, such as once it expires. A token is good for one
+ * request, so show a new checkbox after each by changing its `key`.
+ */
+export function Recaptcha({ onToken, onFailed }: { onToken: (token: string | null) => void; onFailed: () => void }) {
+  const place = useRef<HTMLDivElement>(null);
+  const latest = useRef({ onToken, onFailed });
+  useEffect(() => {
+    latest.current = { onToken, onFailed };
+  });
+  useEffect(() => {
+    let isShown = true;
+    // Drawn in an element of its own, as reCAPTCHA draws in each only once
+    const box = document.createElement('div');
+    place.current?.append(box);
+    const none = () => isShown && latest.current.onToken(null);
+    load().then(
+      ({ grecaptcha, siteKey }) => {
+        if (isShown) {
+          grecaptcha.render(box, {
+            sitekey: siteKey,
+            callback: (token: string) => isShown && latest.current.onToken(token),
+            'expired-callback': none,
+            'error-callback': none
+          });
+        }
+      },
+      () => isShown && latest.current.onFailed()
+    );
+    return () => {
+      isShown = false;
+      box.remove();
+    };
+  }, []);
+  return <div ref={place} />;
+}
+```
+
+Then show it in each form that has an email sent, such as this one for a forgotten password:
+
+```tsx
+import { type FormEvent, useState } from 'react';
+import { send } from './api';
+import { Recaptcha } from './Recaptcha';
+
+export function ForgotPassword({ onSent }: { onSent: (username: string) => void }) {
+  const [username, setUsername] = useState('');
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [tries, setTries] = useState(0);
+  const [said, setSaid] = useState('');
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    try {
+      await send<undefined>('POST', '/api/auth/password/forgot', { username, captcha });
+      onSent(username);
+    } catch {
+      setSaid('The code could not be sent. Please tick the box and try again.');
+      setCaptcha(null);
+      setTries(tries + 1);
+    }
+  };
+
+  return (
+    <form onSubmit={submit}>
+      <label>
+        Your user name or email <input value={username} onChange={(event) => setUsername(event.target.value)} required />
+      </label>
+      <Recaptcha
+        key={tries}
+        onToken={setCaptcha}
+        onFailed={() => setSaid('The check that you are a person did not load. Please reload the page.')}
+      />
+      <button type="submit" disabled={!captcha}>
+        Send me a code
+      </button>
+      {said && <p role="alert">{said}</p>}
+    </form>
+  );
+}
+```
+
+* The button stays disabled until the box is ticked.
+* A token is good for one request, for two minutes. After each request, sent or refused, show a new checkbox by changing its `key`.
+* `400` means the person was not checked, so ask them to tick the box again. `503` means Google could not be asked, so ask them to try again later.
+* The content security policy already allows reCAPTCHA. Add nothing for it.
+* Say on the privacy policy page, if there is one, that Google's reCAPTCHA checks people signing up or resetting a password.
+
+Run locally, a stand in shows the same checkbox and never goes to Google, so no key is needed to try or test the application. In a test of the page, tick the checkbox named `I'm not a robot`. In a test of the API, `POST /.local/recaptcha/token` answers `{"token"}`, sent as `captcha`.
+
+### Making its keys
+
+Going live needs two keys, `recaptcha-site-key` and `recaptcha-secret-key`. The person makes them in the web window, signed in to their own Google account, agrees to Google's terms themselves, and types each into the page when asked, never to you. Guide them through it.
+
+1. In Google Cloud's console, the person makes a project for the application, or chooses one. No billing account is needed: 10,000 checks a month are free. Past that, the emails stop until the next month, unless they turn billing on.
+2. Under Security, Fraud Defense, Keys, they press Create key, name it after the application, and choose Web.
+3. They turn on Disable domain verification, as the application has no address before it is first live. The application itself refuses a check made on any other site.
+4. Under the next step, they turn on Will you use challenges, and choose the checkbox. Then they press Create key.
+5. The key's ID is the `recaptcha-site-key`. Under the key's Integration tab, Use legacy key shows its legacy secret key, the `recaptcha-secret-key`.
+
+## The password's endpoints
+
+The front end signs in through these, beside the base's `GET /api/auth/me` and `POST /api/auth/logout`. Each body is JSON. Call each with `send` in `web/src/api.ts`, as every call with a body is.
+
+| Call | Does |
+| --- | --- |
+| `POST /api/auth/login` | Signs in with `{"username", "password"}`. Answers `200` with the person, `401` if refused, or `202` with `{"challenge": "MFA"}` or `{"challenge": "NEW_PASSWORD"}` when a further step is needed |
+| `POST /api/auth/login/mfa` | Finishes signing in with `{"code"}` from the person's authenticator app |
+| `POST /api/auth/login/password` | Sets a password on first signing in after an invitation |
+| `GET /api/auth/captcha` | Answers `{"siteKey", "script"}`, what `Recaptcha.tsx` needs to show the checkbox |
+| `POST /api/auth/password/forgot` | Emails a code to reset a forgotten password, with `{"username", "captcha"}`. Answers `202` whether or not there is such a person |
+| `POST /api/auth/password/reset` | Resets it with `{"username", "code", "password"}` |
+| `POST /api/auth/password/change` | Changes the signed in person's with `{"password", "newPassword"}` |
+| `POST /api/auth/users` | An administrator invites a person with `{"username", "email"}`. Cognito emails them a temporary password |
+| `POST /api/auth/signup` | When `sign.up` is `true`, a person signs themselves up with `{"username", "password", "email", "captcha"}`, and is emailed a code |
+| `POST /api/auth/signup/confirm` | Confirms their email with `{"username", "code"}`. Answers `204`, `400` for a wrong code, or `409` when the email already has an account |
+| `POST /api/auth/signup/resend` | Emails another code, with `{"username", "captcha"}` |
+| `GET /api/auth/mfa`, `POST /api/auth/mfa/setup`, `/mfa/confirm` and `/mfa/disable` | The signed in person manages their authenticator app |
+
+Guessing passwords is slowed by Cognito, which locks a person out for a while after 5 wrong tries. AWS WAF limits the requests from each address, though on CloudFront's Free plan only to 1,000 of any kind in five minutes, so it does not limit emails by itself. Cognito sends at most 50 emails a day.
+
+## The pages
+
+* A sign in form, with a link to reset a forgotten password. Show the same message for a wrong user name as for a wrong password, as the endpoint does, so nobody learns who has an account.
+* Where people sign themselves up, a page for the code emailed. Signing up with an email that already has an account is only found out here, as `409`, once the code shows the email is theirs. Say "You already have an account with that email", with a button to sign in and one to reset the password, never that the code did not work. Where the application has other ways of signing in, say they may have used one of those.
+* A page to set a password on first signing in, and one for the authenticator app's code when asked for.
+* A page where the signed in person adds or removes their authenticator app.
+* For an administrator, a page inviting a person by user name and email.
+* A password needs at least 12 characters, of any kind. Say so beside the field, and never ask for kinds of characters.
+
+## Rules
+
+* Never log, show or keep a password or code.
+* Others are invited with `POST /api/auth/users`, unless `sign.up` lets people sign themselves up.
+
+## Configuration
+
+| Property | Is |
+| --- | --- |
+| `mfa.issuer` | The application's name, shown in authenticator apps. |
+| `sign.up` | true lets people sign themselves up, after reCAPTCHA checks they are a person. false by default, so only an administrator invites people. |
+
+---
+
+<!-- https://authentication.officefloor.net/google/ -->
+
+# Sign in with Google
+
+> **When to use it.** People already have a Google account, such as Gmail, and would sooner not make a password. Its people count in Cognito's free 10,000 a month.
+>
+> This is the guide an AI reads of `google` through OfficeBuild's MCP server, so it speaks to the AI. The person is whoever the application is for.
+
+Signs people in with their Google account, as a way of signing in of `cognito`, the base of signing in.
+Its people count in Cognito's free 10,000 monthly active users, so it costs nothing more for a small business.
+
+## Adding it
+
+Add it with `add_component`, naming `google`. That adds `cognito` first, if the application has no sign in yet, and its dependency to `app/pom.xml`. Being on the class path is all the back end needs: it adds Google to the user pool and serves `GET /api/auth/login/google`.
+
+Then give each need `describe_component` lists as missing, with `provide`:
+
+* `domain`, the start of the user pool's own sign in address, shared by every provider. Choose it from the application's name, such as `my-shop`, in lower case letters, digits and hyphens, never containing aws, amazon or cognito.
+* Each secret Google issues. The person types each into the page when asked, never to you.
+
+Sign in is in `Application.java` as `cognito`'s guide says, with nothing of Google's:
+
+```java
+// Signs people in, with a session held on the server
+CognitoHttpSecurity.addCognitoSecurity("SIGN_IN", context.getHttpSecurityArchitect(), office, (signIn) -> {
+});
+```
+
+The settings are kept in `app/src/main/resources/officecloud/cognito.properties`, as `cognito` reads them, such as:
+
+```properties
+domain=my-shop
+callback.url=/api/auth/callback
+```
+
+Never give them in Java, and never put a secret in code or a file. OfficeCloud keeps each secret in the person's AWS account.
+
+## Setting it up with Google
+
+The person does each step themselves in the web window, signed in to their own account, and agrees to Google's terms themselves. Guide them through it.
+
+1. In Google Cloud's console, the person makes a project for the application, or chooses one.
+2. Under Google Auth Platform, Branding, they give the application's name, their support email, and the address of the privacy policy page, `<application-address>/privacy`. Under Audience, they choose External, so their customers may sign in.
+3. Under Clients, they make an OAuth client of type Web application. Give them the values from `component_values`: the `application-address` for Authorised JavaScript origins, and the `redirect-address` for Authorised redirect URIs.
+4. They type the Client ID and Client secret into the page when asked for `client-id` and `client-secret`, never to you.
+5. Under Audience, they publish the application, so people outside the business may sign in. Until then only the test users they name can.
+
+## Signing in through a provider
+
+The back end serves all of it. The front end only places and styles what it serves.
+
+* **Start signing in** by sending the whole page to `GET /api/auth/login/<id>`, such as a link or `window.location.assign`, never `fetch`, as the browser goes to the provider and back. Add `?return=<path>` to come back to a path of the application, such as the page the person was on. Only paths on this site are used.
+* **Once back,** the page is at the return path, or `/`. It is signed in when `GET /api/auth/me` answers `200`. When signing in failed or was cancelled, `signin=failed` is added to the address: say plainly that signing in did not work, and offer to try again.
+* **The button** says Sign in with the provider, as the provider's own rules for its button ask, beside any other way of signing in.
+* **What it gives of the person,** their email and name, is in `GET /api/auth/me` and `CognitoClaims`, as `cognito`'s guide says. It gives no phone number, so ask for one only when the application needs it.
+* **A privacy policy page is needed,** as every provider asks for its address before people outside the business can sign in. Add a page at `/privacy`, linked from the footer, saying what the application keeps about a person and why. Ask the person what to say, and never make up what the business does.
+* **Locally,** pressing the button shows a page standing in for the provider, with a drop down of the seed users to sign in as, each with their roles, so no account with the provider is needed to try it.
+
+---
+
+<!-- https://authentication.officefloor.net/facebook/ -->
+
+# Sign in with Facebook
+
+> **When to use it.** The business's customers use Facebook, and would sooner not make a password. Its people count in Cognito's free 10,000 a month.
+>
+> This is the guide an AI reads of `facebook` through OfficeBuild's MCP server, so it speaks to the AI. The person is whoever the application is for.
+
+Signs people in with their Facebook account, as a way of signing in of `cognito`, the base of signing in.
+Its people count in Cognito's free 10,000 monthly active users, so it costs nothing more for a small business.
+
+## Adding it
+
+Add it with `add_component`, naming `facebook`. That adds `cognito` first, if the application has no sign in yet, and its dependency to `app/pom.xml`. Being on the class path is all the back end needs: it adds Facebook to the user pool and serves `GET /api/auth/login/facebook`.
+
+Then give each need `describe_component` lists as missing, with `provide`:
+
+* `domain`, the start of the user pool's own sign in address, shared by every provider. Choose it from the application's name, such as `my-shop`, in lower case letters, digits and hyphens, never containing aws, amazon or cognito.
+* Each secret Facebook issues. The person types each into the page when asked, never to you.
+
+Sign in is in `Application.java` as `cognito`'s guide says, with nothing of Facebook's:
+
+```java
+// Signs people in, with a session held on the server
+CognitoHttpSecurity.addCognitoSecurity("SIGN_IN", context.getHttpSecurityArchitect(), office, (signIn) -> {
+});
+```
+
+The settings are kept in `app/src/main/resources/officecloud/cognito.properties`, as `cognito` reads them, such as:
+
+```properties
+domain=my-shop
+callback.url=/api/auth/callback
+```
+
+Never give them in Java, and never put a secret in code or a file. OfficeCloud keeps each secret in the person's AWS account.
+
+## Setting it up with Facebook
+
+The person does each step themselves in the web window, signed in to their own account, and agrees to Facebook's terms themselves. Guide them through it.
+
+1. In Meta for Developers, the person makes an app, choosing to authenticate people with Facebook Login, and a business portfolio if asked. Under Use cases, Customize, they add the `email` permission.
+2. Under Facebook Login, Settings, which may be under Use cases, Customize, they give the `redirect-address` from `component_values` as a Valid OAuth Redirect URI.
+3. Under App settings, Basic, they give the `user-pool-domain` from `component_values` under App Domains, and add the Website platform with `https://` and the same domain as its Site URL. Without these, signing in shows "Can't load URL", as the domain isn't included in the app's domains.
+4. There too, they give the address of the privacy policy page, `<application-address>/privacy`, and of the page saying how a person has their data deleted, `<application-address>/data-deletion`, as Facebook asks for both.
+5. They type the App ID and App secret into the page when asked for `client-id` and `client-secret`, never to you.
+6. They switch the app to Live, so people outside the business may sign in. Until then only those given a role in the app may. Facebook may ask to verify the business, and for Advanced Access to `email`, first.
+
+## Signing in through a provider
+
+The back end serves all of it. The front end only places and styles what it serves.
+
+* **Start signing in** by sending the whole page to `GET /api/auth/login/<id>`, such as a link or `window.location.assign`, never `fetch`, as the browser goes to the provider and back. Add `?return=<path>` to come back to a path of the application, such as the page the person was on. Only paths on this site are used.
+* **Once back,** the page is at the return path, or `/`. It is signed in when `GET /api/auth/me` answers `200`. When signing in failed or was cancelled, `signin=failed` is added to the address: say plainly that signing in did not work, and offer to try again.
+* **The button** says Sign in with the provider, as the provider's own rules for its button ask, beside any other way of signing in.
+* **What it gives of the person,** their email and name, is in `GET /api/auth/me` and `CognitoClaims`, as `cognito`'s guide says. It gives no phone number, so ask for one only when the application needs it.
+* **A privacy policy page is needed,** as every provider asks for its address before people outside the business can sign in. Add a page at `/privacy`, linked from the footer, saying what the application keeps about a person and why. Ask the person what to say, and never make up what the business does.
+* **Locally,** pressing the button shows a page standing in for the provider, with a drop down of the seed users to sign in as, each with their roles, so no account with the provider is needed to try it.
+
+## A page for deleting a person's data
+
+Facebook asks every app for the address of a page saying how a person has their data deleted. Add a page at `/data-deletion`, linked from the privacy policy page, saying how to ask the business to delete what the application keeps about them, such as by email. Ask the person what to say.
+
+---
+
+<!-- https://authentication.officefloor.net/apple/ -->
+
+# Sign in with Apple
+
+> **When to use it.** Many of the business's customers use an iPhone or a Mac, and would sooner not make a password. It needs a paid Apple Developer account, which the person makes and pays for themselves. Its people count in Cognito's free 10,000 a month.
+>
+> This is the guide an AI reads of `apple` through OfficeBuild's MCP server, so it speaks to the AI. The person is whoever the application is for.
+
+Signs people in with their Apple account, as a way of signing in of `cognito`, the base of signing in.
+It needs a paid Apple Developer account, which the person makes and pays for themselves, so tell them before setting it up, and only go on if they want it. Its people count in Cognito's free 10,000 monthly active users.
+
+## Adding it
+
+Add it with `add_component`, naming `apple`. That adds `cognito` first, if the application has no sign in yet, and its dependency to `app/pom.xml`. Being on the class path is all the back end needs: it adds Apple to the user pool and serves `GET /api/auth/login/apple`.
+
+Then give each need `describe_component` lists as missing, with `provide`:
+
+* `domain`, the start of the user pool's own sign in address, shared by every provider. Choose it from the application's name, such as `my-shop`, in lower case letters, digits and hyphens, never containing aws, amazon or cognito.
+* Each secret Apple issues. The person types each into the page when asked, never to you.
+
+Sign in is in `Application.java` as `cognito`'s guide says, with nothing of Apple's:
+
+```java
+// Signs people in, with a session held on the server
+CognitoHttpSecurity.addCognitoSecurity("SIGN_IN", context.getHttpSecurityArchitect(), office, (signIn) -> {
+});
+```
+
+The settings are kept in `app/src/main/resources/officecloud/cognito.properties`, as `cognito` reads them, such as:
+
+```properties
+domain=my-shop
+callback.url=/api/auth/callback
+```
+
+Never give them in Java, and never put a secret in code or a file. OfficeCloud keeps each secret in the person's AWS account.
+
+## Setting it up with Apple
+
+The person does each step themselves in the web window, signed in to their own account, and agrees to Apple's terms themselves. Guide them through it.
+
+1. The person signs in to their Apple Developer account, which must be paid for. Tell them first that it costs a yearly fee they pay to Apple themselves, and go on only if they want it.
+2. Under Identifiers, they make an App ID with Sign in with Apple, then a Services ID, whose identifier they type into the page when asked for `client-id`, never to you.
+3. In the Services ID's Sign in with Apple settings, they give the `user-pool-domain` from `component_values` under Domains and Subdomains, and the `redirect-address` under Return URLs.
+4. Under Keys, they make a key with Sign in with Apple, then download its file, `AuthKey_<Key ID>.p8`, which Apple offers only once. They give the file when asked for `private-key`, and type the Key ID for `key-id`.
+5. They type the Team ID, under Membership details, for `team-id`.
+
+## Signing in through a provider
+
+The back end serves all of it. The front end only places and styles what it serves.
+
+* **Start signing in** by sending the whole page to `GET /api/auth/login/<id>`, such as a link or `window.location.assign`, never `fetch`, as the browser goes to the provider and back. Add `?return=<path>` to come back to a path of the application, such as the page the person was on. Only paths on this site are used.
+* **Once back,** the page is at the return path, or `/`. It is signed in when `GET /api/auth/me` answers `200`. When signing in failed or was cancelled, `signin=failed` is added to the address: say plainly that signing in did not work, and offer to try again.
+* **The button** says Sign in with the provider, as the provider's own rules for its button ask, beside any other way of signing in.
+* **What it gives of the person,** their email and name, is in `GET /api/auth/me` and `CognitoClaims`, as `cognito`'s guide says. It gives no phone number, so ask for one only when the application needs it.
+* **A privacy policy page is needed,** as every provider asks for its address before people outside the business can sign in. Add a page at `/privacy`, linked from the footer, saying what the application keeps about a person and why. Ask the person what to say, and never make up what the business does.
+* **Locally,** pressing the button shows a page standing in for the provider, with a drop down of the seed users to sign in as, each with their roles, so no account with the provider is needed to try it.
+
+---
+
+<!-- https://authentication.officefloor.net/amazon/ -->
+
+# Sign in with Amazon
+
+> **When to use it.** The business's customers shop on Amazon, and would sooner not make a password. Its people count in Cognito's free 10,000 a month.
+>
+> This is the guide an AI reads of `amazon` through OfficeBuild's MCP server, so it speaks to the AI. The person is whoever the application is for.
+
+Signs people in with their Amazon account, as a way of signing in of `cognito`, the base of signing in.
+Its people count in Cognito's free 10,000 monthly active users, so it costs nothing more for a small business.
+
+## Adding it
+
+Add it with `add_component`, naming `amazon`. That adds `cognito` first, if the application has no sign in yet, and its dependency to `app/pom.xml`. Being on the class path is all the back end needs: it adds Amazon to the user pool and serves `GET /api/auth/login/amazon`.
+
+Then give each need `describe_component` lists as missing, with `provide`:
+
+* `domain`, the start of the user pool's own sign in address, shared by every provider. Choose it from the application's name, such as `my-shop`, in lower case letters, digits and hyphens, never containing aws, amazon or cognito.
+* Each secret Amazon issues. The person types each into the page when asked, never to you.
+
+Sign in is in `Application.java` as `cognito`'s guide says, with nothing of Amazon's:
+
+```java
+// Signs people in, with a session held on the server
+CognitoHttpSecurity.addCognitoSecurity("SIGN_IN", context.getHttpSecurityArchitect(), office, (signIn) -> {
+});
+```
+
+The settings are kept in `app/src/main/resources/officecloud/cognito.properties`, as `cognito` reads them, such as:
+
+```properties
+domain=my-shop
+callback.url=/api/auth/callback
+```
+
+Never give them in Java, and never put a secret in code or a file. OfficeCloud keeps each secret in the person's AWS account.
+
+## Setting it up with Amazon
+
+The person does each step themselves in the web window, signed in to their own account, and agrees to Amazon's terms themselves. Guide them through it.
+
+1. In the Amazon Developer console, under Login with Amazon, the person makes a security profile, giving the application's name, a description, and the address of the privacy policy page, `<application-address>/privacy`.
+2. Under its Web Settings, they give the `user-pool-address` from `component_values` under Allowed Origins, and the `redirect-address` under Allowed Return URLs.
+3. They type the Client ID and Client Secret into the page when asked for `client-id` and `client-secret`, never to you.
+
+## Signing in through a provider
+
+The back end serves all of it. The front end only places and styles what it serves.
+
+* **Start signing in** by sending the whole page to `GET /api/auth/login/<id>`, such as a link or `window.location.assign`, never `fetch`, as the browser goes to the provider and back. Add `?return=<path>` to come back to a path of the application, such as the page the person was on. Only paths on this site are used.
+* **Once back,** the page is at the return path, or `/`. It is signed in when `GET /api/auth/me` answers `200`. When signing in failed or was cancelled, `signin=failed` is added to the address: say plainly that signing in did not work, and offer to try again.
+* **The button** says Sign in with the provider, as the provider's own rules for its button ask, beside any other way of signing in.
+* **What it gives of the person,** their email and name, is in `GET /api/auth/me` and `CognitoClaims`, as `cognito`'s guide says. It gives no phone number, so ask for one only when the application needs it.
+* **A privacy policy page is needed,** as every provider asks for its address before people outside the business can sign in. Add a page at `/privacy`, linked from the footer, saying what the application keeps about a person and why. Ask the person what to say, and never make up what the business does.
+* **Locally,** pressing the button shows a page standing in for the provider, with a drop down of the seed users to sign in as, each with their roles, so no account with the provider is needed to try it.
+
+---
+
+<!-- https://authentication.officefloor.net/linkedin/ -->
+
+# Sign in with LinkedIn
+
+> **When to use it.** The business's people sign in for work, such as other businesses ordering from it, and have a LinkedIn account. Cognito charges for each person signing in with it beyond 50 a month, so the person approves the cost first.
+>
+> This is the guide an AI reads of `linkedin` through OfficeBuild's MCP server, so it speaks to the AI. The person is whoever the application is for.
+
+Signs people in with their LinkedIn account, as a way of signing in of `cognito`, the base of signing in.
+Cognito treats LinkedIn as an OpenID Connect provider, whose people are free only up to 50 monthly active users. Each person beyond that costs money each month. Tell the person this before adding it, and add it only once they approve the cost.
+
+## Adding it
+
+Add it with `add_component`, naming `linkedin`. That adds `cognito` first, if the application has no sign in yet, and its dependency to `app/pom.xml`. Being on the class path is all the back end needs: it adds LinkedIn to the user pool and serves `GET /api/auth/login/linkedin`.
+
+Then give each need `describe_component` lists as missing, with `provide`:
+
+* `domain`, the start of the user pool's own sign in address, shared by every provider. Choose it from the application's name, such as `my-shop`, in lower case letters, digits and hyphens, never containing aws, amazon or cognito.
+* Each secret LinkedIn issues. The person types each into the page when asked, never to you.
+
+Sign in is in `Application.java` as `cognito`'s guide says, with nothing of LinkedIn's:
+
+```java
+// Signs people in, with a session held on the server
+CognitoHttpSecurity.addCognitoSecurity("SIGN_IN", context.getHttpSecurityArchitect(), office, (signIn) -> {
+});
+```
+
+The settings are kept in `app/src/main/resources/officecloud/cognito.properties`, as `cognito` reads them, such as:
+
+```properties
+domain=my-shop
+callback.url=/api/auth/callback
+```
+
+Never give them in Java, and never put a secret in code or a file. OfficeCloud keeps each secret in the person's AWS account.
+
+## Setting it up with LinkedIn
+
+The person does each step themselves in the web window, signed in to their own account, and agrees to LinkedIn's terms themselves. Guide them through it.
+
+1. In LinkedIn's developer portal, the person makes an app, naming the business's LinkedIn page, which they make first if they have none, and the address of the privacy policy page, `<application-address>/privacy`.
+2. Under Products, they add Sign In with LinkedIn using OpenID Connect.
+3. Under Auth, they give the `redirect-address` from `component_values` under Authorized redirect URLs for your app.
+4. They type the Client ID and Primary Client Secret into the page when asked for `client-id` and `client-secret`, never to you.
+
+## Signing in through a provider
+
+The back end serves all of it. The front end only places and styles what it serves.
+
+* **Start signing in** by sending the whole page to `GET /api/auth/login/<id>`, such as a link or `window.location.assign`, never `fetch`, as the browser goes to the provider and back. Add `?return=<path>` to come back to a path of the application, such as the page the person was on. Only paths on this site are used.
+* **Once back,** the page is at the return path, or `/`. It is signed in when `GET /api/auth/me` answers `200`. When signing in failed or was cancelled, `signin=failed` is added to the address: say plainly that signing in did not work, and offer to try again.
+* **The button** says Sign in with the provider, as the provider's own rules for its button ask, beside any other way of signing in.
+* **What it gives of the person,** their email and name, is in `GET /api/auth/me` and `CognitoClaims`, as `cognito`'s guide says. It gives no phone number, so ask for one only when the application needs it.
+* **A privacy policy page is needed,** as every provider asks for its address before people outside the business can sign in. Add a page at `/privacy`, linked from the footer, saying what the application keeps about a person and why. Ask the person what to say, and never make up what the business does.
+* **Locally,** pressing the button shows a page standing in for the provider, with a drop down of the seed users to sign in as, each with their roles, so no account with the provider is needed to try it.
