@@ -33,7 +33,7 @@
 	</developers>
 
 	<properties>
-		<revision>1.0.0-SNAPSHOT</revision>
+		<revision>1.0.1-SNAPSHOT</revision>
 		<!-- Each way of signing in describes itself, so OfficeBuild lists it in its catalogue -->
 		<officecloud.catalogue>true</officecloud.catalogue>
 	</properties>

@@ -59,7 +59,7 @@
 	</modules>
 
 	<properties>
-		<revision>1.0.0-SNAPSHOT</revision>
+		<revision>1.0.1-SNAPSHOT</revision>
 		<!-- OfficeCloud, whose BOM gives OfficeFloor's, the AWS SDK's and JUnit's versions -->
 		<officecloud-version>1.0.0</officecloud-version>
 		<java-lowest-version>17</java-lowest-version>
