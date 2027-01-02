@@ -1,0 +1,22 @@
+version: 2
+# Daily, with a single pull request open at a time for each ecosystem: each
+# update is tested on its own against the current main and auto-merged when CI
+# passes (dependabot-auto-merge.yml). One that fails stays open, holding back
+# later updates until resolved, and is raised daily in an issue
+# (dependabot-blocked.yml).
+updates:
+# The root lists every module, the BOM included
+- package-ecosystem: maven
+  directory: "/"
+  schedule:
+    interval: daily
+    time: "06:00"
+    timezone: Australia/Perth
+  open-pull-requests-limit: 1
+- package-ecosystem: github-actions
+  directory: "/"
+  schedule:
+    interval: daily
+    time: "06:00"
+    timezone: Australia/Perth
+  open-pull-requests-limit: 1
