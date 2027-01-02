@@ -67,7 +67,7 @@
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<compiler-version>3.16.0</compiler-version>
 		<surefire-version>3.6.1</surefire-version>
-		<flatten-maven-version>1.10.0</flatten-maven-version>
+		<flatten-maven-version>1.10.2</flatten-maven-version>
 		<maven-source-version>3.3.0</maven-source-version>
 		<javadoc-version>3.6.0</javadoc-version>
 		<gpg-version>3.2.8</gpg-version>
